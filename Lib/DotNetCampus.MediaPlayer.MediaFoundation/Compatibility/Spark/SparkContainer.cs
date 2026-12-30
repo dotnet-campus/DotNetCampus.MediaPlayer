@@ -14,7 +14,7 @@ internal static class SparkContainer
         Trace.WriteLine($"[SparkContainer][Read] {path}");
         using var file = File.OpenRead(path);
         byte[] header = new byte[8];
-        file.ReadExactly(header);
+        MediaStreamReader.ReadExactly(file, header);
         if (header.AsSpan(0, 3).SequenceEqual("FLV"u8))
         {
             Trace.WriteLine($"[SparkContainer][ReadFlv] {path}");
@@ -71,7 +71,7 @@ internal static class SparkContainer
                 yield break;
             }
 
-            file.ReadExactly(header);
+            MediaStreamReader.ReadExactly(file, header);
             int size = (int)(BinaryPrimitives.ReadUInt32BigEndian(header) & 0xFFFFFF);
             if (size > file.Length - file.Position - 4)
             {
@@ -100,7 +100,7 @@ internal static class SparkContainer
 
     private static uint ReadBigEndian(Stream stream, byte[] buffer)
     {
-        stream.ReadExactly(buffer, 0, 4);
+        MediaStreamReader.ReadExactly(stream, buffer.AsSpan(0, 4));
         return BinaryPrimitives.ReadUInt32BigEndian(buffer);
     }
 
@@ -245,7 +245,7 @@ internal static class SparkContainer
         }
 
         byte[] data = new byte[size];
-        stream.ReadExactly(data);
+        MediaStreamReader.ReadExactly(stream, data);
         return data;
     }
 
@@ -255,7 +255,7 @@ internal static class SparkContainer
         while (size > 0)
         {
             int count = Math.Min(size, buffer.Length);
-            stream.ReadExactly(buffer[..count]);
+            MediaStreamReader.ReadExactly(stream, buffer[..count]);
             size -= count;
         }
     }

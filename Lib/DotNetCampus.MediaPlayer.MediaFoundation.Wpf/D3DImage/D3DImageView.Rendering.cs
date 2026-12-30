@@ -48,7 +48,7 @@ public sealed partial class D3DImageView
         try
         {
             CompositionTarget.Rendering -= OnRendering;
-            if (PresentationSource.FromVisual(this) is not HwndSource host || host.Handle == 0)
+            if (PresentationSource.FromVisual(this) is not HwndSource host || host.Handle == IntPtr.Zero)
             {
                 return;
             }
@@ -70,7 +70,7 @@ public sealed partial class D3DImageView
                 _image.Lock();
                 try
                 {
-                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, 0);
+                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, IntPtr.Zero);
                     _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, surface.Surface);
                     _image.AddDirtyRect(new Int32Rect(0, 0, _image.PixelWidth, _image.PixelHeight));
                 }
@@ -153,7 +153,7 @@ public sealed partial class D3DImageView
             {
                 if (surface.Surface == 0 || _image.PixelWidth != width || _image.PixelHeight != height)
                 {
-                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, 0);
+                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, IntPtr.Zero);
                     surface.Resize(width, height);
                     _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, surface.Surface);
                 }

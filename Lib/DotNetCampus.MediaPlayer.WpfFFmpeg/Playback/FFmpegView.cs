@@ -148,7 +148,11 @@ public sealed class FFmpegView : Image, IDisposable
         var session = new Session(this, source);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(GetType().FullName);
+            }
+
             lock (_gate)
             {
                 _current = session;
@@ -406,7 +410,12 @@ public sealed class FFmpegView : Image, IDisposable
 
         internal void Run()
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(source);
+            ArgumentNullException.ThrowIfNull(source);
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                throw new ArgumentException(null, nameof(source));
+            }
+
             try
             {
                 _video = new VideoDecoder(source);

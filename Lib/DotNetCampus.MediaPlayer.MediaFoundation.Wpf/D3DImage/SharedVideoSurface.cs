@@ -150,9 +150,18 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
 
     internal void Resize(int width, int height)
     {
-        ObjectDisposedException.ThrowIf(_device11 == 0, this);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (_device11 == 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+        if (width <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, $"{nameof(width)} ('{width}') must be a non-negative and non-zero value.");
+        }
+        if (height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, $"{nameof(height)} ('{height}') must be a non-negative and non-zero value.");
+        }
 
         nint texture9 = 0, surface = 0, texture11 = 0;
         try
@@ -197,7 +206,10 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
 
     internal void CheckDevice()
     {
-        ObjectDisposedException.ThrowIf(_device11 == 0 || _device9 == 0, this);
+        if (_device11 == 0 || _device9 == 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
 
         var getDeviceRemovedReason = (delegate* unmanaged[Stdcall]<nint, int>)VTable(_device11)[39];
         Check(getDeviceRemovedReason(_device11), "ID3D11Device.GetDeviceRemovedReason");
@@ -208,7 +220,10 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
 
     internal void Flush()
     {
-        ObjectDisposedException.ThrowIf(_context == 0, this);
+        if (_context == 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
         var flush = (delegate* unmanaged[Stdcall]<nint, void>)VTable(_context)[111];
         flush(_context);
     }

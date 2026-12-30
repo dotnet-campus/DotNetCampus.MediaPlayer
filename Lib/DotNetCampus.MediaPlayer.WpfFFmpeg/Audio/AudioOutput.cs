@@ -88,7 +88,7 @@ internal sealed class AudioOutput : IDisposable
     {
         get
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            ThrowIfDisposed();
             // 按实际重采样率换算，先取整到媒体采样帧，再取整到 tick。
             var played = Rescale(_device.PlayedFrames, AudioDevice.Rate, _decoder.ResampleRate);
             return TimeSpan.FromTicks
@@ -96,12 +96,23 @@ internal sealed class AudioOutput : IDisposable
         }
     }
 
-    private static long Rescale(long value, long numerator, int denominator) =>
-        (long)(((Int128)value * numerator + denominator / 2) / denominator);
+    private static long Rescale(long value, long numerator, int denominator)
+    {
+        var quotient = Math.DivRem(value, denominator, out var remainder);
+        return checked(quotient * numerator + (remainder * numerator + denominator / 2) / denominator);
+    }
+
+    private void ThrowIfDisposed()
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+    }
 
     internal void Play()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfDisposed();
         if (!_playing)
         {
             _device.Start();
@@ -111,7 +122,7 @@ internal sealed class AudioOutput : IDisposable
 
     internal void Pause()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfDisposed();
         if (_playing)
         {
             _device.Stop();
@@ -121,7 +132,7 @@ internal sealed class AudioOutput : IDisposable
 
     internal void Seek(TimeSpan position)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfDisposed();
         Trace.WriteLine($"[AudioOutput][Seek] Path={_path} Position={position}");
         _device.Reset();
         if (_playing)
@@ -135,7 +146,7 @@ internal sealed class AudioOutput : IDisposable
 
     internal bool Pump()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfDisposed();
         if (_playing && !_decoder.Ended)
         {
             var writable = _device.WritableFrames;

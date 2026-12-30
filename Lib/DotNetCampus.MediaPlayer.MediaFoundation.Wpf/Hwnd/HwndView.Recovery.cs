@@ -24,7 +24,7 @@ public sealed partial class HwndView
 
     private bool TryRecover(Playback playback, Exception error)
     {
-        if (playback != _playback || !IsLoaded || Handle == 0 || Dispatcher.HasShutdownStarted)
+        if (playback != _playback || !IsLoaded || Handle == IntPtr.Zero || Dispatcher.HasShutdownStarted)
         {
             return false;
         }
@@ -123,7 +123,7 @@ public sealed partial class HwndView
                 }
 
                 playback.Delay = null;
-                if (!IsLoaded || Handle == 0)
+                if (!IsLoaded || Handle == IntPtr.Zero)
                 {
                     throw new InvalidOperationException(nameof(Loaded));
                 }

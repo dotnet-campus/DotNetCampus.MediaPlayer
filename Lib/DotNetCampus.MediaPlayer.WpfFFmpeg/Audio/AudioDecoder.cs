@@ -122,9 +122,17 @@ internal sealed unsafe class AudioDecoder : IDisposable
         _pcmStart = ToDeviceFrames(Math.Max(0, _streamStart - StartSample));
     }
 
+    private void ThrowIfDisposed()
+    {
+        if (_format == null)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+    }
+
     internal void Seek(TimeSpan position, int rate)
     {
-        ObjectDisposedException.ThrowIf(_format == null, this);
+        ThrowIfDisposed();
         _offset = _available = _invalidAttempts = 0;
         _draining = _decoderEnded = false;
         FreeResampler();
@@ -147,7 +155,7 @@ internal sealed unsafe class AudioDecoder : IDisposable
     // firstFrame 和返回值按双声道帧计数，destination 按交错采样值计数。
     internal int Read(Span<short> destination, long firstFrame, ref int budget)
     {
-        ObjectDisposedException.ThrowIf(_format == null, this);
+        ThrowIfDisposed();
         var written = 0;
         var capacity = destination.Length / 2;
         while (written < capacity && !Ended && budget > 0)

@@ -50,9 +50,16 @@ public sealed partial class D3DImageView : Image, IDisposable
     public void Open(string source)
     {
         VerifyAccess();
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        if (!IsLoaded || PresentationSource.FromVisual(this) is not HwndSource host || host.Handle == 0)
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+        ArgumentNullException.ThrowIfNull(source);
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            throw new ArgumentException("The value cannot be an empty string or composed entirely of whitespace.", nameof(source));
+        }
+        if (!IsLoaded || PresentationSource.FromVisual(this) is not HwndSource host || host.Handle == IntPtr.Zero)
         {
             throw new InvalidOperationException(nameof(Loaded));
         }
@@ -273,7 +280,7 @@ public sealed partial class D3DImageView : Image, IDisposable
                 _image.Lock();
                 try
                 {
-                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, 0);
+                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, IntPtr.Zero);
                 }
                 finally
                 {

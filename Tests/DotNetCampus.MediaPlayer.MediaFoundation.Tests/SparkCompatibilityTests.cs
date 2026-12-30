@@ -18,12 +18,14 @@ public unsafe class SparkCompatibilityTests
     public void RecordSparkCompatibility()
     {
         var root = Root();
+        var path = Path.Combine(root, "Assets", "Video", "Video1", "8.flv");
+        if (!File.Exists(path)) Assert.Inconclusive($"缺少测试视频：{path}");
         var directory = Directory.CreateDirectory(Path.Combine(root, "artifacts", "compatibility"));
         using var report = new StreamWriter(Path.Combine(directory.FullName, "spark.txt")) { AutoFlush = true };
         _report = report;
         try
         {
-            var pictures = ReadPictures(Path.Combine(root, "Assets", "Video", "Video1", "8.flv"));
+            var pictures = ReadPictures(path);
             Assert.IsTrue(pictures.Count >= 2);
             Check("MfStartup", MFStartup(0x20070, 0));
             try

@@ -1,49 +1,63 @@
 # DotNetCampus.MediaPlayer
 
-面向 Windows WPF 应用的音视频播放器库。统一控件默认使用系统的 Media Foundation，遇到无法播放的本地媒体时可自动尝试 FFmpeg。
+[![构建与测试](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml/badge.svg)](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml)
 
-## 运行播放器
+DotNetCampus.MediaPlayer 是面向 Windows 应用的 .NET 音视频播放库。可以直接使用独立于 UI 框架的 Media Foundation 播放会话，也可以在 WPF 中使用现成的播放器控件。统一控件支持 Media Foundation 和 FFmpeg 两种引擎。
 
-在 Windows 上安装 .NET 10 SDK，打开 `DotNetCampus.MediaPlayer.slnx`，选择启动项目：
+## 用法
 
-- `MediaFoundationDemo`：使用系统解码器，可在 D3DImage、MediaEngine HWND 与 MFPlay HWND 之间切换。
-- `FFmpegDemo`：使用 FFmpeg 解码，优先尝试 D3D11 硬件加速。与 `MediaFoundationDemo` 均支持外挂字幕及 MKV、MP4 内嵌文本字幕。
-- `WpfDemo`：选择自动模式或指定播放引擎。自动切换时保留播放进度和暂停状态。
+在面向 .NET 6 至 .NET 10 的 Windows 项目中，通过 NuGet 选择适合的包：
 
-使用 FFmpeg 的示例会自动还原对应位数的原生库。
-
-## 在 WPF 应用中引用
-
-1. 在 Visual Studio 中，从 `Lib` 将下表所选项目及其依赖项目添加到应用的解决方案。
-2. 在目标框架为 `net10.0-windows` 的 WPF 应用中，右键单击“依赖项”，选择“添加项目引用”，勾选所选入口项目。
-
-| 使用场景 | 引用项目 |
+| 使用场景 | NuGet 包 |
 | --- | --- |
-| 只使用 Windows 自带的 Media Foundation | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
-| 只使用 FFmpeg | `DotNetCampus.MediaPlayer.WpfFFmpeg` |
-| 在同一应用中使用两种引擎 | `DotNetCampus.MediaPlayer.Wpf` |
-| 将播放器代码编译为单个程序集 | `DotNetCampus.MediaPlayer.AllInOneWpf` |
+| 自行管理窗口或 Direct3D 设备 | `DotNetCampus.MediaPlayer.MediaFoundation` |
+| 在 WPF 中使用系统播放器 | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
+| 在 WPF 中使用 FFmpeg | `DotNetCampus.MediaPlayer.WpfFFmpeg` |
+| 在 WPF 中使用统一的双引擎控件 | `DotNetCampus.MediaPlayer.Wpf` |
+| 将双引擎播放器代码合并为一个程序集 | `DotNetCampus.MediaPlayer.AllInOneWpf` |
 
-`AllInOneWpf` 与 `Wpf` 均支持两种引擎，应用只需引用其中一个。使用 FFmpeg 时，应用需提供与进程架构一致的 FFmpeg 7.1 动态库，并在打开媒体前将 `FFmpeg.AutoGen.ffmpeg.RootPath` 指向动态库目录。
+### 使用原生窗口
 
-## 直接使用 Media Foundation 视图
-
-两个视图都在 `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` 命名空间中。将视图加入可视树，待 `Loaded` 后调用 `Open`，收到 `Opened` 再调用 `Play`。
-
-- `HwndView` 在原生子窗口中呈现视频。`PlaybackEngine` 默认为 `HwndPlaybackEngine.MediaEngine`，设为 `HwndPlaybackEngine.MfPlay` 后从下一次打开开始使用 MFPlay。
-- `D3DImageView` 将视频作为 WPF 图像呈现。`ScalingMode` 默认为 `VideoScalingMode.NativeSize`，保留视频原始纹理尺寸；`VideoScalingMode.PresentationSize` 按显示区域的物理像素等比缩放纹理。
-
-## 播放本地文件
-
-使用 `DotNetCampus.MediaPlayer.Wpf` 或 `AllInOneWpf` 时，在窗口的 `Grid` 中添加 `MediaPlayerControl`。以下代码中的 `surface` 是该 `Grid` 的名称。
+安装 `DotNetCampus.MediaPlayer.MediaFoundation`。在具有消息循环的 STA 线程上，将窗口句柄 `hwnd` 和当前线程的同步上下文传给播放会话：
 
 ```csharp
-var player = new DotNetCampus.MediaPlayer.Wpf.MediaPlayerControl();
-surface.Children.Add(player);
-player.Opened += (_, _) => player.Play();
-player.Failed += (_, error) => System.Diagnostics.Trace.TraceError(error.ToString());
-Closed += (_, _) => player.Dispose();
-player.Open(@"D:\视频\示例.mp4");
+var session = new DotNetCampus.MediaPlayer.MediaFoundation.MediaEngineSession(
+    hwnd, SynchronizationContext.Current!);
+session.Failed += (_, error) => System.Diagnostics.Trace.TraceError(error.ToString());
+session.Opened += (_, _) => session.Play();
+session.Open(@"D:\视频\示例.mp4");
 ```
 
-`Pause()` 保留播放位置，`Stop()` 回到起点，`Close()` 关闭当前媒体。`Warning` 表示局部操作失败，播放仍可能继续。
+在窗口尺寸变化时调用 `session.Resize(width, height)`，传入客户区的物理像素尺寸。每个会话打开一个媒体文件，在销毁窗口前于创建线程调用 `session.Dispose()`。
+
+### 使用 WPF 控件
+
+安装 `DotNetCampus.MediaPlayer.Wpf`，在 `MainWindow.xaml` 中声明播放器：
+
+```xml
+<Window x:Class="MyApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:media="clr-namespace:DotNetCampus.MediaPlayer.Wpf;assembly=DotNetCampus.MediaPlayer.Wpf"
+        Loaded="OnWindowLoaded" Closed="OnWindowClosed">
+    <media:MediaPlayerControl x:Name="Player" Engine="Automatic"
+                              Opened="OnMediaOpened" Failed="OnMediaFailed" />
+</Window>
+```
+
+如果改用 `DotNetCampus.MediaPlayer.AllInOneWpf`，只需将 `xmlns:media` 中的 `assembly` 改为 `DotNetCampus.MediaPlayer.AllInOneWpf`，保留原来的 `clr-namespace`。
+
+在 `MainWindow.xaml.cs` 中处理事件，窗口加载后打开文件，媒体就绪后开始播放：
+
+```csharp
+private void OnWindowLoaded(object sender, RoutedEventArgs e) => Player.Open(@"D:\视频\示例.mp4");
+private void OnMediaOpened(object? sender, EventArgs e) => Player.Play();
+private void OnMediaFailed(object? sender, Exception error) => System.Diagnostics.Trace.TraceError(error.ToString());
+private void OnWindowClosed(object? sender, EventArgs e) => Player.Dispose();
+```
+
+`Pause()` 保留播放位置，`Stop()` 回到起点，`Close()` 关闭当前媒体。默认优先使用 Media Foundation，无法播放本地媒体时可切换到 FFmpeg。使用 FFmpeg 时，请部署与进程架构一致的 FFmpeg 7.1 动态库，并在打开媒体前将 `FFmpeg.AutoGen.ffmpeg.RootPath` 指向动态库目录。
+
+## 参与贡献
+
+欢迎通过 [Issue](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/issues) 反馈问题、分享使用场景或提出建议，也欢迎提交 Pull Request 改进代码、文档和示例。

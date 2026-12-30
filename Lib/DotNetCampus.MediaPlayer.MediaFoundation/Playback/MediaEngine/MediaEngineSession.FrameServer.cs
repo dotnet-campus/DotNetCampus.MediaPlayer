@@ -9,7 +9,11 @@ public sealed partial class MediaEngineSession
     /// <summary>借用宿主持有的线程安全 ID3D11Device，宿主应在会话释放后再释放设备。</summary>
     public static MediaEngineSession CreateFrameServer(nint d3d11Device, SynchronizationContext context)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(d3d11Device);
+        if (d3d11Device == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(d3d11Device), d3d11Device, null);
+        }
+
         return new MediaEngineSession(0, d3d11Device, context);
     }
 
@@ -22,9 +26,21 @@ public sealed partial class MediaEngineSession
             throw new InvalidOperationException(nameof(TransferFrame));
         }
 
-        ArgumentOutOfRangeException.ThrowIfZero(texture);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (texture == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(texture), texture, null);
+        }
+
+        if (width <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, null);
+        }
+
+        if (height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, null);
+        }
+
         if (!_opened || _failed)
         {
             return false;

@@ -22,7 +22,12 @@ internal sealed class AnimatedGifReader : IDisposable
 
     internal AnimatedGifReader(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(path);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException(null, nameof(path));
+        }
+
         _path = path;
         var input = new StartupInput { Version = 1 };
         Check(GdiplusStartup(out var token, in input, 0), nameof(GdiplusStartup));
@@ -65,11 +70,21 @@ internal sealed class AnimatedGifReader : IDisposable
 
     internal TimeSpan ReadFrame(int index, byte[] bgra)
     {
-        ObjectDisposedException.ThrowIf(_image == 0, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+        if (_image == 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+
+        if (index < 0 || index >= Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index), index, null);
+        }
+
         ArgumentNullException.ThrowIfNull(bgra);
-        ArgumentOutOfRangeException.ThrowIfLessThan(bgra.Length, _byteCount, nameof(bgra));
+        if (bgra.Length < _byteCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bgra), bgra.Length, null);
+        }
 
         Check(GdipImageSelectActiveFrame(_image, in FrameDimensionTime, index), nameof(GdipImageSelectActiveFrame));
         var buffer = GCHandle.Alloc(bgra, GCHandleType.Pinned);

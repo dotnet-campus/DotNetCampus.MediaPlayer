@@ -19,8 +19,12 @@ public sealed partial class HwndView : HwndHost
     public void Open(string source)
     {
         VerifyAccess();
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        if (!IsLoaded || Handle == 0)
+        ArgumentNullException.ThrowIfNull(source);
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            throw new ArgumentException("The value cannot be an empty string or composed entirely of whitespace.", nameof(source));
+        }
+        if (!IsLoaded || Handle == IntPtr.Zero)
         {
             throw new InvalidOperationException(nameof(Loaded));
         }

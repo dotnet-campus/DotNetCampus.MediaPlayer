@@ -343,8 +343,9 @@ internal static class MediaEngineVideo
         var unknown = Marshal.GetIUnknownForObject(engine);
         try
         {
+            var iid = EngineEx;
             MediaEngineNative.Check
-                (Marshal.QueryInterface(unknown, in EngineEx, out var extended), "QueryInterface(IMFMediaEngineEx)");
+                (Marshal.QueryInterface(unknown, ref iid, out var extended), "QueryInterface(IMFMediaEngineEx)");
             return extended;
         }
         finally

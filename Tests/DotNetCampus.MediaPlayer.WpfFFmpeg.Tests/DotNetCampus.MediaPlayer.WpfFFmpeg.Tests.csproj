@@ -5,7 +5,7 @@
   </PropertyGroup>
   <Import Project="../../Demo/Shared/FFmpegNative.targets" />
   <ItemGroup>
-    <None Include="../../Assets/Video/视频.mp4" Link="Assets/Video/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Include="../../Assets/Video/视频.mp4" Condition="Exists('../../Assets/Video/视频.mp4')" Link="Assets/Video/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <ProjectReference Include="../../Lib/DotNetCampus.MediaPlayer.WpfFFmpeg/DotNetCampus.MediaPlayer.WpfFFmpeg.csproj" />
   </ItemGroup>
 </Project>

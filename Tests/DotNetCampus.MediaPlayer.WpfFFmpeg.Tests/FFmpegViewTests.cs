@@ -14,6 +14,7 @@ public class FFmpegViewTests
     public void WhenVideoPlaysThenFirstFrameAppearsAndPositionAdvancesBeforeDispose()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Video", "视频.mp4");
+        if (!File.Exists(path)) Assert.Inconclusive($"缺少测试视频：{path}");
         var native = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
         TimeSpan? first = null;
         var position = TimeSpan.Zero;

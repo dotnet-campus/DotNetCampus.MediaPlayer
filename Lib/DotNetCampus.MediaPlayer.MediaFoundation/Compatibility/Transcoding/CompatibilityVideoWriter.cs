@@ -32,9 +32,22 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
 
     internal CompatibilityVideoWriter(string mp4Path, int width, int height, string? mp3Path = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(mp4Path);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        ArgumentNullException.ThrowIfNull(mp4Path);
+        if (string.IsNullOrWhiteSpace(mp4Path))
+        {
+            throw new ArgumentException(null, nameof(mp4Path));
+        }
+
+        if (width <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, null);
+        }
+
+        if (height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, null);
+        }
+
         _width = width;
         _height = height;
         checked
@@ -108,15 +121,27 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
 
     internal void WriteFrame(byte[] bgra, TimeSpan duration)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+
         if (_completed)
         {
             throw new InvalidOperationException(nameof(Complete));
         }
 
         ArgumentNullException.ThrowIfNull(bgra);
-        ArgumentOutOfRangeException.ThrowIfNotEqual(bgra.Length, _width * _height * 4, nameof(bgra));
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(duration, TimeSpan.Zero);
+        if (bgra.Length != _width * _height * 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bgra), bgra.Length, null);
+        }
+
+        if (duration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(duration), duration, null);
+        }
+
         long endTime = checked(_nextTime + duration.Ticks);
 
         ConvertToNv12(bgra);
@@ -196,7 +221,11 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
 
     internal void Complete()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+
         if (_completed)
         {
             return;

@@ -22,7 +22,11 @@ public sealed partial class MfPlaySession : IMediaSession
     public MfPlaySession(nint hwnd, SynchronizationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentOutOfRangeException.ThrowIfZero(hwnd);
+        if (hwnd == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(hwnd), hwnd, null);
+        }
+
         if (_owner.GetApartmentState() != ApartmentState.STA)
         {
             throw new InvalidOperationException(nameof(ApartmentState.STA));
@@ -43,7 +47,12 @@ public sealed partial class MfPlaySession : IMediaSession
     public void Open(string source)
     {
         VerifyAccess();
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentNullException.ThrowIfNull(source);
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            throw new ArgumentException(null, nameof(source));
+        }
+
         if (_source != null)
         {
             throw new InvalidOperationException(nameof(Open));
@@ -145,8 +154,15 @@ public sealed partial class MfPlaySession : IMediaSession
     public void Resize(int width, int height)
     {
         VerifyAccess();
-        ArgumentOutOfRangeException.ThrowIfNegative(width);
-        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        if (width < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, null);
+        }
+
+        if (height < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, null);
+        }
         if (width == 0 || height == 0 || !_opened)
         {
             return;
@@ -196,7 +212,10 @@ public sealed partial class MfPlaySession : IMediaSession
             throw new InvalidOperationException(nameof(VerifyAccess));
         }
 
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
     }
 
     private void Check(int hr, string operation)

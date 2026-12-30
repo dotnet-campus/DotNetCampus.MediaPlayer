@@ -24,11 +24,15 @@ public class FrameComparisonTests
     {
         var path = Path.Combine(Root(), "Assets/Video/Video1", name);
         var directory = Path.Combine(Root(), "artifacts/compatibility/frames");
+        var firstPath = Path.Combine(directory, name + ".First.png");
+        var middlePath = Path.Combine(directory, name + ".Middle.png");
+        if (!File.Exists(path) || !File.Exists(firstPath) || !File.Exists(middlePath))
+            Assert.Inconclusive($"缺少对照视频或截图：{path}、{firstPath}、{middlePath}");
         try
         {
             ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
-            var first = new Capture(Path.Combine(directory, name + ".First.png"));
-            var middle = new Capture(Path.Combine(directory, name + ".Middle.png"));
+            var first = new Capture(firstPath);
+            var middle = new Capture(middlePath);
             var count = Decode(path, first, middle);
             Assert.IsTrue(count > 0, path);
             File.WriteAllText(Path.Combine(Root(), "artifacts/compatibility", name + ".comparison.txt"),

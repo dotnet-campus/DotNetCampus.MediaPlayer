@@ -25,9 +25,9 @@
     <Project Path="Tests/PlaybackTests/PlaybackTests.csproj" />
     <Project Path="Tests/SparkChecks/SparkChecks.csproj" />
   </Folder>
-  <Folder Name="/Tools/">
-    <Project Path="Tools/MediaProbe/MediaProbe.csproj" />
-    <File Path="Tools/ImportVideo.cs" />
+  <Folder Name="/Build/">
+    <File Path="Build/Version.props" />
+    <File Path="Lib/Directory.Build.props" />
   </Folder>
   <Folder Name="/Assets/" />
   <Folder Name="/Docs/">

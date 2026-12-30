@@ -6,6 +6,8 @@
 
 `FFmpegDemo` 和 `WpfDemo` 在 NuGet 还原时自动下载匹配架构的 FFmpeg 7.1 共享库（AnyCPU 默认 x64），构建及发布时将 DLL 和许可证放入应用目录下的 `ffmpeg/`。`MediaFoundationDemo` 只使用系统播放器。
 
-`Tests` 中的模块测试分别引用对应项目，`PlaybackTests` 单独引用 `AllInOneWpf`。本地测试素材放在 `Assets/Video`、`Assets/Audio` 和 `Assets/Subtitles`，新增文件由 Git 忽略。执行 `dotnet run --file Tools/ImportVideo.cs -- "视频文件路径"` 可复制视频到 `Assets/Video`，保留源文件且不覆盖同名文件。没有本地视频时跳过实播测试。
+`Tests` 中的模块测试分别引用对应项目，`PlaybackTests` 单独引用 `AllInOneWpf`。本地测试素材放在 `Assets/Video`、`Assets/Audio` 和 `Assets/Subtitles`，新增文件由 Git 忽略。没有本地视频时跳过对应实播测试。
 
-`dotnet run --project Tools/MediaProbe -- "视频文件路径"` 输出容器、流参数和首帧解码结果。探测程序与 FFmpeg 示例采用相同的原生库部署方式。
+## 打包
+
+`Lib` 中的产品库以 `net6.0-windows` 为目标，Demo 和测试使用 `net10.0-windows`。Release 构建后执行 `dotnet pack --configuration Release --no-build`，包输出到 `artifacts/package/release/`。推送 Tag 时，`DotNetCampus.TagToVersion` 设置 `Build/Version.props` 中的版本，工作流使用 `NugetKey` 和 `GITHUB_TOKEN` 分别发布到 NuGet.org 和 GitHub Packages。

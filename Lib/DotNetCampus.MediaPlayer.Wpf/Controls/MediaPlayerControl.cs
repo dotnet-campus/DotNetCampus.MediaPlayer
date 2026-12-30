@@ -149,7 +149,7 @@ public sealed class MediaPlayerControl : Grid, IDisposable
     public void Open(string source)
     {
         VerifyAccess();
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) throw new ObjectDisposedException(GetType().FullName);
         if (string.IsNullOrWhiteSpace(source))
         {
             Warn(nameof(Open), new ArgumentException(nameof(source), nameof(source)));

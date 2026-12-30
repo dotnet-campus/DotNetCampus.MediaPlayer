@@ -172,7 +172,8 @@ internal sealed partial class CompatibilityVideoWriter
         internal void WriteUntil(IMFSinkWriter writer, long videoEnd, bool final = false)
         {
             // 按累计采样帧数换算时间，避免每个 MP3 块独立取整引起漂移。
-            long limit = (long)((Int128)videoEnd * SampleRate / TimeSpan.TicksPerSecond);
+            long limit = videoEnd / TimeSpan.TicksPerSecond * SampleRate
+                         + videoEnd % TimeSpan.TicksPerSecond * SampleRate / TimeSpan.TicksPerSecond;
             while (_framesWritten < limit && (_pending is not null || ReadNext()))
             {
                 uint count = (uint)Math.Min(_pendingFrames, limit - _framesWritten);
@@ -205,7 +206,8 @@ internal sealed partial class CompatibilityVideoWriter
             }
         }
 
-        private static long ToTicks(long frames) => (long)((Int128)frames * TimeSpan.TicksPerSecond / SampleRate);
+        private static long ToTicks(long frames) =>
+            frames / SampleRate * TimeSpan.TicksPerSecond + frames % SampleRate * TimeSpan.TicksPerSecond / SampleRate;
 
         private void ReleasePending()
         {

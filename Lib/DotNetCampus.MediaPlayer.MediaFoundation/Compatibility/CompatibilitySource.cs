@@ -82,7 +82,7 @@ internal sealed class CompatibilitySource(SynchronizationContext context) : IDis
         Span<byte> signature = stackalloc byte[6];
         using (var input = File.OpenRead(path))
         {
-            if (input.ReadAtLeast(signature, signature.Length, false) != signature.Length)
+            if (!MediaStreamReader.TryReadExactly(input, signature))
             {
                 return null;
             }
