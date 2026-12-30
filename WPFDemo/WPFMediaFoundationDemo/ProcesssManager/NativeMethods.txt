@@ -1,4 +1,0 @@
-EnumProcesses
-OpenProcess
-GetProcessMemoryInfo
-PROCESS_MEMORY_COUNTERS_EX
