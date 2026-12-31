@@ -11,6 +11,9 @@ using Microsoft.Win32;
 
 namespace FFmpegDemo;
 
+/// <summary>
+/// FFmpeg 演示应用的主窗口。
+/// </summary>
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private enum State { Empty, Opening, Playing, Paused, Ended, Stopped, Failed }
@@ -29,17 +32,62 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private long _displaySecond = -1;
     private (WindowStyle Style, ResizeMode Resize, WindowState State)? _restore;
 
+    /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// 获取当前本地化文本对象。
+    /// </summary>
     public object Text => Lang.Current;
+
+    /// <summary>
+    /// 获取一个值，指示当前是否存在活动的播放会话。
+    /// </summary>
     public bool HasSession => _state is State.Playing or State.Paused or State.Ended;
+
+    /// <summary>
+    /// 获取一个值，指示媒体是否正在播放。
+    /// </summary>
     public bool IsPlaying => _state == State.Playing;
+
+    /// <summary>
+    /// 获取一个值，指示当前播放是否处于失败状态。
+    /// </summary>
     public bool HasError => _state == State.Failed;
+
+    /// <summary>
+    /// 获取一个值，指示当前媒体是否支持进度定位。
+    /// </summary>
     public bool CanSeek => HasSession && _duration > TimeSpan.Zero;
+
+    /// <summary>
+    /// 获取一个值，指示当前是否处于静音状态。
+    /// </summary>
     public bool IsMuted => Player.IsMuted;
+
+    /// <summary>
+    /// 获取一个值，指示是否启用循环播放。
+    /// </summary>
     public bool IsLooping { get; private set; }
+
+    /// <summary>
+    /// 获取一个值，指示窗口当前是否处于全屏状态。
+    /// </summary>
     public bool IsFullscreen => _restore.HasValue;
+
+    /// <summary>
+    /// 获取当前播放进度与总时长的格式化文本。
+    /// </summary>
     public string TimeText { get; private set; } = $"00:00:00 / {Lang.Current.UnknownDuration}";
+
+    /// <summary>
+    /// 获取工具栏或操作提示文本。
+    /// </summary>
     public string ToolNotice { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// 获取当前播放状态的提示文本。
+    /// </summary>
     public string StatusText => _state switch
     {
         State.Failed => Lang.Current.PlaybackFailed,
@@ -49,29 +97,45 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _ => string.Empty
     };
 
+    /// <summary>
+    /// 获取或设置音量（0.0 到 1.0）。
+    /// </summary>
     public double Volume
     {
         get => Player.Volume;
         set
         {
-            if (value == Volume) return;
+            if (value == Volume)
+            {
+                return;
+            }
+
             Attempt("Volume", () => Player.Volume = value);
             Changed(nameof(Volume));
         }
     }
 
+    /// <summary>
+    /// 获取或设置播放倍速。
+    /// </summary>
     public double PlaybackRate
     {
         get => Player.PlaybackRate;
         set
         {
-            if (value == PlaybackRate) return;
+            if (value == PlaybackRate)
+            {
+                return;
+            }
+
             Attempt("PlaybackRate", () => Player.PlaybackRate = value);
             Changed(nameof(PlaybackRate));
         }
     }
 
-    /// <summary>配置本地 FFmpeg 并连接播放事件。</summary>
+    /// <summary>
+    /// 初始化 <see cref="MainWindow"/> 实例，配置本地 FFmpeg 并连接播放事件。
+    /// </summary>
     public MainWindow()
     {
         FFmpeg.AutoGen.ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
@@ -94,7 +158,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Player.Ended += (_, _) =>
         {
             SetState(State.Ended);
-            if (IsLooping) TogglePlay();
+            if (IsLooping)
+            {
+                TogglePlay();
+            }
         };
         Player.Warning += (_, error) => Report("Warning", error);
         Player.Failed += (_, error) => Report("Failed", error, fatal: true);
@@ -107,17 +174,37 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _timeline = Part<Slider>("PART_Progress");
         _timeline.ValueChanged += (_, change) =>
         {
-            if (_updating || !CanSeek) return;
-            if (_dragging) Refresh();
-            else Seek(change.NewValue);
+            if (_updating || !CanSeek)
+            {
+                return;
+            }
+
+            if (_dragging)
+            {
+                Refresh();
+            }
+            else
+            {
+                Seek(change.NewValue);
+            }
         };
         _timeline.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => _dragging = CanSeek));
         _timeline.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, drag) =>
         {
-            if (!_dragging) return;
+            if (!_dragging)
+            {
+                return;
+            }
+
             _dragging = false;
-            if (drag.Canceled) Refresh();
-            else Seek(_timeline.Value);
+            if (drag.Canceled)
+            {
+                Refresh();
+            }
+            else
+            {
+                Seek(_timeline.Value);
+            }
         }));
         Part<Button>("Fullscreen").Click += (_, _) => ToggleFullscreen();
         Part<Button>("Loop").Click += (_, _) =>
@@ -129,7 +216,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Part<Button>("More").Click += (_, _) => Attempt("More", ShowMore);
         Part<Button>("Subtitles").Click += (_, _) => Attempt("Subtitles", ShowSubtitles);
         Part<Button>("Feedback").Click += (_, _) => RevealLog(true);
-        if (Environment.GetCommandLineArgs() is [_, var path, ..]) Open(path);
+        if (Environment.GetCommandLineArgs() is [_, var path, ..])
+        {
+            Open(path);
+        }
     }
 
     private T Part<T>(string name) where T : FrameworkElement => (T)Surface.Template.FindName(name, Surface);
@@ -137,35 +227,62 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void Browse() => Attempt("Browse", () =>
     {
         var dialog = new OpenFileDialog { Title = Lang.Current.OpenFileTitle, Filter = Lang.Current.Filter, AddExtension = false };
-        if (dialog.ShowDialog(this) == true) Open(dialog.FileName);
+        if (dialog.ShowDialog(this) == true)
+        {
+            Open(dialog.FileName);
+        }
     }, Lang.Current.MediaOpenFailed);
 
     private void OnDragFiles(object sender, DragEventArgs e)
     {
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
+        if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy))
+        {
+            return;
+        }
+
         try
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop, false)) return;
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop, false))
+            {
+                return;
+            }
+
             if (e.RoutedEvent == DragDrop.PreviewDropEvent)
             {
                 if (e.Data.GetData(DataFormats.FileDrop, false) is not string[] paths ||
-                    paths.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) is not { } path) return;
+                    paths.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) is not { } path)
+                {
+                    return;
+                }
+
                 Open(path);
             }
+
             e.Effects = DragDropEffects.Copy;
         }
-        catch (Exception error) { Report("Drop", error, Lang.Current.MediaOpenFailed); }
+        catch (Exception error)
+        {
+            Report("Drop", error, Lang.Current.MediaOpenFailed);
+        }
     }
 
     private void Open(string path)
     {
-        if (_closed || string.IsNullOrWhiteSpace(path)) return;
+        if (_closed || string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         CancelLoad();
         Notice(string.Empty);
         _tracks = [];
-        if (_source != path) SetCaptions([]);
+        if (_source != path)
+        {
+            SetCaptions([]);
+        }
+
         _source = path;
         _presented = false;
         SetState(State.Opening);
@@ -175,32 +292,60 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void OnOpened()
     {
-        if (_closed || _state != State.Opening || _source is not { } path) return;
-        if (!Attempt("Play", Player.Play, fatal: true)) return;
+        if (_closed || _state != State.Opening || _source is not { } path)
+        {
+            return;
+        }
+
+        if (!Attempt("Play", Player.Play, fatal: true))
+        {
+            return;
+        }
+
         SetState(State.Playing);
         Attempt("Recent", () =>
         {
             var fullPath = Path.GetFullPath(path);
             _recent.Remove(fullPath);
             _recent.Insert(0, fullPath);
-            if (_recent.Count > 5) _recent.RemoveAt(5);
+            if (_recent.Count > 5)
+            {
+                _recent.RemoveAt(5);
+            }
         });
     }
 
     private void TogglePlay()
     {
-        if (_source == null || _state == State.Opening) return;
-        if (!HasSession) Open(_source);
+        if (_source == null || _state == State.Opening)
+        {
+            return;
+        }
+
+        if (!HasSession)
+        {
+            Open(_source);
+        }
         else if (IsPlaying)
         {
-            if (Attempt("Pause", Player.Pause)) SetState(State.Paused);
+            if (Attempt("Pause", Player.Pause))
+            {
+                SetState(State.Paused);
+            }
         }
-        else if (Attempt("Play", Player.Play)) SetState(State.Playing);
+        else if (Attempt("Play", Player.Play))
+        {
+            SetState(State.Playing);
+        }
     }
 
     private void Stop()
     {
-        if (!Attempt("Stop", Player.Close)) return;
+        if (!Attempt("Stop", Player.Close))
+        {
+            return;
+        }
+
         CancelLoad();
         SetState(State.Stopped);
     }
@@ -216,7 +361,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _state = state;
         Trace.WriteLine($"[FFmpegDemo][State] State={state} Source={_source}");
         _timer.IsEnabled = IsPlaying;
-        if (!HasSession) _dragging = false;
+        if (!HasSession)
+        {
+            _dragging = false;
+        }
+
         Refresh();
         Changed(string.Empty);
         Announce("Status", StatusText);
@@ -225,12 +374,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Seek(double seconds)
     {
-        if (!HasSession || !double.IsFinite(seconds)) return;
+        if (!HasSession || !double.IsFinite(seconds))
+        {
+            return;
+        }
+
         double limit = CanSeek ? _duration.TotalSeconds : TimeSpan.MaxValue.TotalSeconds - 1;
         var target = TimeSpan.FromSeconds(Math.Clamp(seconds, 0, limit));
         if (target != Player.Position && Attempt("Seek", () => Player.Seek(target)) && _state == State.Ended)
+        {
             SetState(State.Paused);
-        else Refresh();
+        }
+        else
+        {
+            Refresh();
+        }
     }
 
     private void Refresh()
@@ -246,7 +404,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateCaption(position);
         if (_timeline is { } slider)
         {
-            if (_dragging) position = TimeSpan.FromSeconds(slider.Value);
+            if (_dragging)
+            {
+                position = TimeSpan.FromSeconds(slider.Value);
+            }
             else
             {
                 _updating = true;
@@ -255,11 +416,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     slider.Maximum = CanSeek ? duration.TotalSeconds : 1;
                     slider.Value = CanSeek ? position.TotalSeconds : 0;
                 }
-                finally { _updating = false; }
+                finally
+                {
+                    _updating = false;
+                }
             }
         }
         long second = position.Ticks / TimeSpan.TicksPerSecond;
-        if (_displaySecond == second) return;
+        if (_displaySecond == second)
+        {
+            return;
+        }
+
         _displaySecond = second;
         string total = CanSeek ? Format(duration) : Lang.Current.UnknownDuration;
         TimeText = $"{Format(position)} / {total}";
@@ -276,16 +444,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         WindowStyle = previous?.Style ?? WindowStyle.None;
         ResizeMode = previous?.Resize ?? ResizeMode.NoResize;
         WindowState = previous?.State ?? WindowState.Maximized;
-        if (previous.HasValue) _restore = null;
+        if (previous.HasValue)
+        {
+            _restore = null;
+        }
+
         Changed(nameof(IsFullscreen));
     });
 
+    /// <inheritdoc />
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Handled || Keyboard.Modifiers != ModifierKeys.None || _timeline == null) return;
+        if (e.Handled || Keyboard.Modifiers != ModifierKeys.None || _timeline == null)
+        {
+            return;
+        }
+
         var rate = Part<ComboBox>("Rate");
-        if (rate.IsKeyboardFocusWithin || rate.IsDropDownOpen) return;
+        if (rate.IsKeyboardFocusWithin || rate.IsDropDownOpen)
+        {
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Escape when _dragging && _timeline.Template.FindName("PART_Track", _timeline) is Track { Thumb: { IsDragging: true } thumb }:
@@ -307,7 +488,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Notice(string message)
     {
-        if (ToolNotice == message) return;
+        if (ToolNotice == message)
+        {
+            return;
+        }
+
         ToolNotice = message;
         Changed(nameof(ToolNotice));
         Announce(nameof(ToolNotice), message);
@@ -315,9 +500,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void Announce(string part, string message)
     {
-        if (message.Length == 0 || _timeline == null || !AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)) return;
-        try { UIElementAutomationPeer.CreatePeerForElement(Part<TextBlock>(part))?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }
-        catch (Exception error) { Trace.WriteLine($"[FFmpegDemo][Announce] {error}"); }
+        if (message.Length == 0 || _timeline == null || !AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+        {
+            return;
+        }
+
+        try
+        {
+            UIElementAutomationPeer.CreatePeerForElement(Part<TextBlock>(part))?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
+        catch (Exception error)
+        {
+            Trace.WriteLine($"[FFmpegDemo][Announce] {error}");
+        }
     }
 
     private bool Attempt(string action, Action operation, string? notice = null, bool fatal = false)
@@ -337,8 +532,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void Report(string action, Exception error, string? notice = null, bool fatal = false)
     {
         Trace.WriteLine($"[FFmpegDemo][{action}] Source={_source} Error={error}");
-        if (_closed) return;
-        if (!fatal) Notice(notice ?? Lang.Current.ActionFailed);
+        if (_closed)
+        {
+            return;
+        }
+
+        if (!fatal)
+        {
+            Notice(notice ?? Lang.Current.ActionFailed);
+        }
         else
         {
             _failure = error;
@@ -347,6 +549,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
@@ -358,12 +561,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 }
 
+/// <summary>
+/// 将 <see cref="TextBlock"/> 暴露为 UI 自动化控件元素，以支持字幕与状态实时区域播报。
+/// </summary>
 internal sealed class PlayerTextBlock : TextBlock
 {
+    /// <inheritdoc />
     protected override AutomationPeer OnCreateAutomationPeer() => new CaptionPeer(this);
 
     private sealed class CaptionPeer(TextBlock block) : TextBlockAutomationPeer(block)
     {
+        /// <inheritdoc />
         protected override bool IsControlElementCore() => true;
     }
 }

@@ -43,7 +43,7 @@ internal sealed partial class CompatibilityVideoWriter
                 return null;
             }
 
-            // 添加音轨不可撤销，先确认能够解码出实际的 PCM 数据。
+            // 向 SinkWriter 添加音轨后不可撤销，因此先确认能够解码出实际的 PCM 数据。
             BackgroundAudio? audio = null;
             try
             {
@@ -171,7 +171,7 @@ internal sealed partial class CompatibilityVideoWriter
 
         internal void WriteUntil(IMFSinkWriter writer, long videoEnd, bool final = false)
         {
-            // 按累计采样帧数换算时间，避免每个 MP3 块独立取整引起漂移。
+            // 按累计采样帧数换算时间戳，避免每个 MP3 块独立取整导致音画漂移。
             long limit = videoEnd / TimeSpan.TicksPerSecond * SampleRate
                          + videoEnd % TimeSpan.TicksPerSecond * SampleRate / TimeSpan.TicksPerSecond;
             while (_framesWritten < limit && (_pending is not null || ReadNext()))
@@ -220,7 +220,9 @@ internal sealed partial class CompatibilityVideoWriter
             _pending = null;
         }
 
-        /// <summary>在关闭 Media Foundation 之前释放预读样本和解码器。</summary>
+        /// <summary>
+        /// 在关闭 Media Foundation 之前释放预读样本和音频解码器。
+        /// </summary>
         public void Dispose()
         {
             ReleasePending();

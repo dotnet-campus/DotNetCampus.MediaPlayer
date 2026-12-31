@@ -9,12 +9,17 @@ namespace DotNetCampus.MediaPlayer.WpfFFmpeg.Tests;
 [TestClass]
 public class FFmpegViewTests
 {
-    /// <summary>实播本地视频，验证首帧、播放推进和播放中释放。</summary>
+    /// <summary>
+    /// 使用 FFmpeg 播放视图（<see cref="FFmpegView"/>）实播本地视频，验证首帧呈现、播放位置推进以及播放中释放行为。
+    /// </summary>
     [STATestMethod]
     public void WhenVideoPlaysThenFirstFrameAppearsAndPositionAdvancesBeforeDispose()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Video", "视频.mp4");
-        if (!File.Exists(path)) Assert.Inconclusive($"缺少测试视频：{path}");
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"缺少测试视频：{path}");
+        }
         var native = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
         TimeSpan? first = null;
         var position = TimeSpan.Zero;
@@ -42,7 +47,9 @@ public class FFmpegViewTests
             {
                 position = view.Position;
                 if (position > first || elapsed.Elapsed >= TimeSpan.FromSeconds(15))
+                {
                     frame.Continue = false;
+                }
             };
 
             try
@@ -51,7 +58,10 @@ public class FFmpegViewTests
                 view.Open(path);
                 timer.Start();
                 Dispatcher.PushFrame(frame);
-                if (failure is not null) Assert.Fail(failure.ToString());
+                if (failure is not null)
+                {
+                    Assert.Fail(failure.ToString());
+                }
                 Assert.IsNotNull(first, "未收到首帧");
                 Assert.IsNotNull(view.Source);
                 Assert.IsTrue(position > first, "播放位置未推进");

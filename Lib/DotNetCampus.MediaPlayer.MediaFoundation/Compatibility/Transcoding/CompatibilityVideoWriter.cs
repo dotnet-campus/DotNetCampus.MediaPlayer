@@ -115,7 +115,7 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
         Check(type.SetUINT32(InterlaceMode, 2), "SetProgressive");
         Check(type.SetUINT64(FrameSize, Pack(_encodedWidth, _encodedHeight)), "SetFrameSize");
         Check(type.SetUINT64(PixelAspectRatio, Pack(1, 1)), "SetPixelAspectRatio");
-        // 编码器需要标称帧率，实际播放时间由各个样本决定。
+        // 编码器需要标称帧率，实际播放时间由各个样本的时间戳与时长决定。
         Check(type.SetUINT64(FrameRate, Pack(30, 1)), "SetFrameRate");
     }
 
@@ -188,7 +188,7 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
 
     private void ConvertToNv12(byte[] bgra)
     {
-        // BT.601 有限范围。NV12 两个平面均自顶向下，每个 2x2 块共享一对 UV。
+        // BT.601 有限范围转换。NV12 的亮度与色度平面均自顶向下排列，每个 2×2 像素块共享一对 UV。
         int uv = _encodedWidth * _encodedHeight;
         for (int y = 0; y < _encodedHeight; y += 2)
         {
@@ -237,7 +237,9 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
         Trace.WriteLine($"[CompatibilityVideoWriter][Complete] DurationTicks={_nextTime}");
     }
 
-    /// <summary>释放编码资源；未显式完成时不提交文件。</summary>
+    /// <summary>
+    /// 释放编码资源并关闭 Media Foundation；若未显式调用 <see cref="Complete"/>，则不提交输出文件。
+    /// </summary>
     public void Dispose()
     {
         if (_disposed)
@@ -349,7 +351,12 @@ internal sealed partial class CompatibilityVideoWriter : IDisposable
         int SetCurrentLength(uint length);
     }
 
-    // 按 mfobjects.h 展开 IMFAttributes 的虚表，未使用的指针参数用 nint 表示。
+    /// <summary>
+    /// Media Foundation <c>IMFMediaType</c> 的 COM 互操作声明。
+    /// </summary>
+    /// <remarks>
+    /// 按 <c>mfobjects.h</c> 展开基接口 <c>IMFAttributes</c> 的虚表，未使用的指针参数保留为 <see cref="nint"/>。
+    /// </remarks>
     [ComImport, Guid("44AE0FA8-EA31-4109-8D2E-4CAE4997C555"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMFMediaType
     {

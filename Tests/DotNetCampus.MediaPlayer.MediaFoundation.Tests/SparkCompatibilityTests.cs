@@ -13,13 +13,18 @@ public unsafe class SparkCompatibilityTests
     private sealed record Picture(long Time, int Width, int Height, string Mode, byte[] Raw, byte[] Converted);
     private TextWriter _report = TextWriter.Null;
 
-    /// <summary>以独立的 Mpeg4s MFT 实例比较 Spark 原包和仅替换图像头的包。</summary>
+    /// <summary>
+    /// 以独立的 Mpeg4s MFT 实例比较 Spark 原包和仅替换图像头的兼容输入包。
+    /// </summary>
     [TestMethod]
     public void RecordSparkCompatibility()
     {
         var root = Root();
         var path = Path.Combine(root, "Assets", "Video", "Video1", "8.flv");
-        if (!File.Exists(path)) Assert.Inconclusive($"缺少测试视频：{path}");
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"缺少测试视频：{path}");
+        }
         var directory = Directory.CreateDirectory(Path.Combine(root, "artifacts", "compatibility"));
         using var report = new StreamWriter(Path.Combine(directory.FullName, "spark.txt")) { AutoFlush = true };
         _report = report;
@@ -34,7 +39,9 @@ public unsafe class SparkCompatibilityTests
                 {
                     var attempted = false;
                     foreach (var codec in new[] { "H263", "h263", "MP4V" })
+                    {
                         attempted |= Probe(pictures, codec, convert);
+                    }
                     Assert.IsTrue(attempted, "No ProcessInput attempt");
                 }
             }
@@ -62,7 +69,10 @@ public unsafe class SparkCompatibilityTests
         using var stream = File.OpenRead(path);
         Span<byte> tag = stackalloc byte[11];
         stream.ReadExactly(tag[..9]);
-        if (!tag[..3].SequenceEqual("FLV"u8)) throw new InvalidDataException();
+        if (!tag[..3].SequenceEqual("FLV"u8))
+        {
+            throw new InvalidDataException();
+        }
         stream.Position = BinaryPrimitives.ReadUInt32BigEndian(tag[5..]);
         var pictures = new List<Picture>();
         while (pictures.Count < 12 && stream.Position + 4 < stream.Length)
@@ -70,10 +80,21 @@ public unsafe class SparkCompatibilityTests
             stream.Position += 4;
             stream.ReadExactly(tag);
             var size = BinaryPrimitives.ReadInt32BigEndian(tag) & 0xffffff;
-            if (stream.Position + size > stream.Length) throw new EndOfStreamException();
-            if (tag[0] != 9 || size < 2) { stream.Position += size; continue; }
+            if (stream.Position + size > stream.Length)
+            {
+                throw new EndOfStreamException();
+            }
+            if (tag[0] != 9 || size < 2)
+            {
+                stream.Position += size;
+                continue;
+            }
             var flags = stream.ReadByte();
-            if ((flags & 15) != 2 || flags >> 4 == 5) { stream.Position += size - 1; continue; }
+            if ((flags & 15) != 2 || flags >> 4 == 5)
+            {
+                stream.Position += size - 1;
+                continue;
+            }
             var time = (BinaryPrimitives.ReadUInt32BigEndian(tag[4..]) >> 8) | ((uint)tag[7] << 24);
             var raw = new byte[size - 1];
             stream.ReadExactly(raw);
@@ -88,9 +109,15 @@ public unsafe class SparkCompatibilityTests
         int read = 0, written = 0;
         int Read(int count)
         {
-            if (read + count > raw.Length * 8) throw new InvalidDataException();
+            if (read + count > raw.Length * 8)
+            {
+                throw new InvalidDataException();
+            }
             var value = 0;
-            while (count-- > 0) value = (value << 1) | ((raw[read / 8] >> (7 - read++ % 8)) & 1);
+            while (count-- > 0)
+            {
+                value = (value << 1) | ((raw[read / 8] >> (7 - read++ % 8)) & 1);
+            }
             return value;
         }
         void Write(int value, int count)
@@ -102,7 +129,10 @@ public unsafe class SparkCompatibilityTests
             }
         }
 
-        if (Read(17) != 1) throw new InvalidDataException();
+        if (Read(17) != 1)
+        {
+            throw new InvalidDataException();
+        }
         int version = Read(5), reference = Read(8);
         var (width, height) = Read(3) switch
         {
@@ -111,8 +141,14 @@ public unsafe class SparkCompatibilityTests
             _ => throw new InvalidDataException()
         };
         int type = Read(2), filter = Read(1), quantizer = Read(5);
-        while (Read(1) != 0) Read(8);
-        if (type == 3 || quantizer == 0 || version > 1) throw new InvalidDataException();
+        while (Read(1) != 0)
+        {
+            Read(8);
+        }
+        if (type == 3 || quantizer == 0 || version > 1)
+        {
+            throw new InvalidDataException();
+        }
         var format = (width, height) switch
         {
             (128, 96) => 1, (176, 144) => 2, (352, 288) => 3, (704, 576) => 4, (1408, 1152) => 5, _ => 7
@@ -120,12 +156,16 @@ public unsafe class SparkCompatibilityTests
         var mode = format == 7 ? "H263Plus" : "Baseline";
         Write(32, 22);
         Write(reference, 8);
-        Write(128 | format, 8); // PTYPE marker and source format; no optional coding tools.
+        // 写入 PTYPE 标记与源格式，不启用可选编码工具。
+        Write(128 | format, 8);
         if (format == 7)
         {
             if (width is < 4 or > 2048 || height is < 4 or > 2044 || (width | height) % 4 != 0)
+            {
                 throw new NotSupportedException($"{width}x{height}");
-            Write(1, 3); // UFEP, OPPTYPE, MPPTYPE, CPM, CPFMT.
+            }
+            // 依次写入 UFEP、OPPTYPE、MPPTYPE、CPM 与 CPFMT 字段。
+            Write(1, 3);
             Write((6 << 15) | 8, 18);
             Write((type == 0 ? 0 : 64) | 1, 9);
             Write(0, 1);
@@ -134,11 +174,18 @@ public unsafe class SparkCompatibilityTests
             Write(1, 1);
             Write(height / 4, 9);
         }
-        else Write(type == 0 ? 0 : 16, 5);
+        else
+        {
+            Write(type == 0 ? 0 : 16, 5);
+        }
         Write(quantizer, 5);
-        Write(0, format == 7 ? 1 : 2); // PEI; baseline also has CPM after PQUANT.
+        // 写入 PEI；Baseline 模式下 PQUANT 后还包含 CPM 位。
+        Write(0, format == 7 ? 1 : 2);
         Log("PictureHeader", $"TimeMs={time} Size={width}x{height} Version={version} Type={type} Filter={filter} Quantizer={quantizer} Mode={mode} Bits={read}->{written} Payload=Unchanged");
-        while (read < raw.Length * 8) Write(Read(1), 1);
+        while (read < raw.Length * 8)
+        {
+            Write(Read(1), 1);
+        }
         return new(time * 10000, width, height, mode, raw, output[..((written + 7) / 8)]);
     }
 
@@ -231,10 +278,23 @@ public unsafe class SparkCompatibilityTests
                 int status;
                 var hr = ((delegate* unmanaged[Stdcall]<nint, int, int, Output*, int*, int>)Table(decoder)[25])(decoder, 0, 1, &output, &status);
                 Log("ProcessOutput", $"HResult=0x{hr:X8} Status=0x{output.Status:X8}");
-                if (hr == unchecked((int)0xc00d6d72)) return;
-                if (hr == unchecked((int)0xc00d6d61)) { SetOutput(decoder); continue; }
-                if (hr < 0) throw new COMException("ProcessOutput", hr);
-                if (output.Sample == 0 || (output.Status & 0x300) == 0x300) return;
+                if (hr == unchecked((int)0xc00d6d72))
+                {
+                    return;
+                }
+                if (hr == unchecked((int)0xc00d6d61))
+                {
+                    SetOutput(decoder);
+                    continue;
+                }
+                if (hr < 0)
+                {
+                    throw new COMException("ProcessOutput", hr);
+                }
+                if (output.Sample == 0 || (output.Status & 0x300) == 0x300)
+                {
+                    return;
+                }
                 Check("ConvertToContiguousBuffer", ((delegate* unmanaged[Stdcall]<nint, nint*, int>)Table(output.Sample)[41])(output.Sample, &buffer));
                 byte* data;
                 int length;
@@ -245,7 +305,10 @@ public unsafe class SparkCompatibilityTests
                     var y = new ReadOnlySpan<byte>(data, Math.Min(length, pixels));
                     var valid = length >= pixels * 3 / 2 && y.ContainsAnyExcept(y[0]);
                     Log("Frame", $"Bytes={length} NonUniformLuma={valid}");
-                    if (valid) frames++;
+                    if (valid)
+                    {
+                        frames++;
+                    }
                 }
                 finally { Unlock(buffer); }
             }
@@ -253,7 +316,10 @@ public unsafe class SparkCompatibilityTests
             {
                 Release(buffer);
                 Release(output.Events);
-                if (output.Sample != supplied) Release(output.Sample);
+                if (output.Sample != supplied)
+                {
+                    Release(output.Sample);
+                }
                 Release(supplied);
             }
         }
@@ -284,11 +350,21 @@ public unsafe class SparkCompatibilityTests
 
     private void Unlock(nint buffer) => Check("Unlock", ((delegate* unmanaged[Stdcall]<nint, int>)Table(buffer)[4])(buffer));
     private static void** Table(nint value) => *(void***)value;
-    private static void Release(nint value) { if (value != 0) Marshal.Release(value); }
+    private static void Release(nint value)
+    {
+        if (value != 0)
+        {
+            Marshal.Release(value);
+        }
+    }
+
     private void Check(string operation, int hr)
     {
         Log(operation, $"HResult=0x{hr:X8}");
-        if (hr < 0) throw new COMException(operation, hr);
+        if (hr < 0)
+        {
+            throw new COMException(operation, hr);
+        }
     }
 
     [DllImport("ole32.dll")] private static extern int CoCreateInstance(in Guid clsid, nint outer, int context, in Guid iid, out nint instance);

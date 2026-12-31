@@ -82,7 +82,7 @@ internal sealed unsafe class WaveOutDevice : AudioDevice
 
             var time = new MultimediaTime { Type = 2 };
             Check(waveOutGetPosition(_device, &time, sizeof(MultimediaTime)), nameof(waveOutGetPosition));
-            // 驱动可改用字节或毫秒返回，计数器均为 32 位。
+            // 驱动可能改用字节数或毫秒数返回播放位置，且计数器均为 32 位无符号整数，需处理回绕。
             var (scale, divisor) = time.Type switch
             {
                 2 => (1L, 1L),
@@ -130,7 +130,9 @@ internal sealed unsafe class WaveOutDevice : AudioDevice
         }
     }
 
-    /// <summary>仅释放已收回的设备缓冲。</summary>
+    /// <summary>
+    /// 复位设备并仅释放已成功收回的原生音频缓冲。
+    /// </summary>
     public override void Dispose()
     {
         if (_device == 0)

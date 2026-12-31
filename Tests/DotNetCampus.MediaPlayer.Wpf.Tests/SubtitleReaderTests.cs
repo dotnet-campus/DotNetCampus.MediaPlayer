@@ -6,7 +6,9 @@ namespace DotNetCampus.MediaPlayer.Wpf.Tests;
 [TestClass]
 public class SubtitleReaderTests
 {
-    /// <summary>验证八种格式的时间单位、样式清理和换行。</summary>
+    /// <summary>
+    /// 验证八种字幕格式的时间单位、样式清理和换行解析。
+    /// </summary>
     [TestMethod]
     [DataRow(".srt", "\uFEFF1\r\n00:00:01,200 --> 00:00:02,400\r\n<i>A</i>\r\nB")]
     [DataRow(".vtt", "WEBVTT\n\nNOTE ignored\n\nid\n00:01.200 --> 00:02.400 align:start\n<c.red>A</c>\nB")]
@@ -23,7 +25,9 @@ public class SubtitleReaderTests
         Assert.AreEqual(new Cue(TimeSpan.FromMilliseconds(1200), TimeSpan.FromMilliseconds(2400), expected), cues.Single());
     }
 
-    /// <summary>验证损坏的时间轴和正文不会混入相邻字幕。</summary>
+    /// <summary>
+    /// 验证损坏的时间轴和正文不会混入相邻字幕。
+    /// </summary>
     [TestMethod]
     public void SkipsBrokenTimelineBetweenValidCues()
     {
@@ -32,7 +36,9 @@ public class SubtitleReaderTests
         CollectionAssert.AreEqual(new[] { "A", "B" }, cues.Select(cue => cue.Text).ToArray());
     }
 
-    /// <summary>验证坏行不影响后续字幕，未声明帧率时使用 25 fps。</summary>
+    /// <summary>
+    /// 验证坏行不影响后续字幕，且未声明帧率时使用 25 fps。
+    /// </summary>
     [TestMethod]
     public void SkipsInvalidFramesAndUsesDefaultRate()
     {
@@ -41,7 +47,9 @@ public class SubtitleReaderTests
         Assert.AreEqual(new Cue(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "valid"), cues.Single());
     }
 
-    /// <summary>验证同一时间戳共享结束时间，最后一句保留五秒。</summary>
+    /// <summary>
+    /// 验证同一时间戳共享结束时间，最后一句保留五秒。
+    /// </summary>
     [TestMethod]
     public void LyricsEndAtNextDistinctTimestamp()
     {
@@ -55,7 +63,9 @@ public class SubtitleReaderTests
         }, cues.ToArray());
     }
 
-    /// <summary>验证整份字幕损坏时能定位到原始行。</summary>
+    /// <summary>
+    /// 验证整份字幕损坏时能定位到首条出错的原始行。
+    /// </summary>
     [TestMethod]
     public void ReportsFirstBrokenTimeline()
     {
@@ -64,7 +74,9 @@ public class SubtitleReaderTests
         StringAssert.Contains(error.Message, "Format=SRT Line=2 Text=bad --> time");
     }
 
-    /// <summary>验证空输入不作为损坏字幕处理。</summary>
+    /// <summary>
+    /// 验证空输入不作为损坏字幕处理。
+    /// </summary>
     [TestMethod]
     public void EmptyInputReturnsNoCues()
     {

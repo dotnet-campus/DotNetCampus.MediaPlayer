@@ -65,7 +65,12 @@ internal static class MfPlayNative
         internal nint Values;
     }
 
-    // PROPVARIANT 的联合体从第 8 字节开始，向量指针按平台对齐。
+    /// <summary>
+    /// 对应原生 <c>PROPVARIANT</c> 结构的精简布局。
+    /// </summary>
+    /// <remarks>
+    /// <c>PROPVARIANT</c> 的联合体数据从第 8 字节开始，向量指针按平台字长对齐。
+    /// </remarks>
     [StructLayout(LayoutKind.Explicit)]
     internal struct PropVariant
     {
@@ -201,11 +206,19 @@ internal static class MfPlayNative
     }
 }
 
-/// <summary>接收 MFPlay 原生事件。</summary>
+/// <summary>
+/// 接收来自 Media Foundation MFPlay 的原生事件通知。
+/// </summary>
 [ComVisible(true), Guid("766C8FFB-5FDB-4FEA-A28D-B912996F51BD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IMFPMediaPlayerCallback
 {
-    /// <summary>事件指针仅在回调期间有效。</summary>
+    /// <summary>
+    /// 当 MFPlay 播放器触发原生事件时由系统回调。
+    /// </summary>
+    /// <param name="header">指向 <c>MFP_EVENT_HEADER</c> 结构的原生指针。</param>
+    /// <remarks>
+    /// 事件指针及其关联对象仅在回调执行期间有效，不应跨异步调用保留。
+    /// </remarks>
     [PreserveSig]
     void OnMediaPlayerEvent(nint header);
 }

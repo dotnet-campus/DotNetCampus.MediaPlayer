@@ -3,7 +3,9 @@ using System.IO;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation;
 
-/// <summary>仅在系统拒绝原始字节流后，为当前会话生成可定位的本地媒体。</summary>
+/// <summary>
+/// 当系统原生管线拒绝原始字节流时，为当前播放会话生成可定位的本地兼容转码媒体。
+/// </summary>
 internal sealed class CompatibilitySource(SynchronizationContext context) : IDisposable
 {
     private readonly CancellationTokenSource _stop = new();

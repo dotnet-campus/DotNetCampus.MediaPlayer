@@ -6,6 +6,7 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf;
 
 public sealed partial class HwndView
 {
+    /// <inheritdoc />
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
     {
         const uint WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000;
@@ -30,6 +31,7 @@ public sealed partial class HwndView
         }
     }
 
+    /// <inheritdoc />
     protected override void DestroyWindowCore(HandleRef hwnd)
     {
         try
@@ -56,6 +58,7 @@ public sealed partial class HwndView
         }
     }
 
+    /// <inheritdoc />
     protected override nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
         const int WM_SIZE = 0x0005;

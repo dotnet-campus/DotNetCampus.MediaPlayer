@@ -9,6 +9,9 @@ using System.Threading;
 
 namespace MediaPlayerDemo.Subtitles;
 
+/// <summary>
+/// 解析常见文本格式的外挂字幕（SRT、WebVTT、ASS/SSA、SubViewer、MicroDVD、MPL2、LRC）。
+/// </summary>
 internal sealed class SubtitleParser
 {
     private const RegexOptions Options =
@@ -31,6 +34,12 @@ internal sealed class SubtitleParser
     private readonly List<Cue> _cues = [];
     private int? _firstError;
 
+    /// <summary>
+    /// 使用字幕文本与文件扩展名初始化 <see cref="SubtitleParser"/> 实例。
+    /// </summary>
+    /// <param name="text">已解码的字幕全文内容。</param>
+    /// <param name="extension">用于识别字幕格式的文件扩展名或格式名称。</param>
+    /// <param name="cancellationToken">用于取消解析操作的令牌。</param>
     internal SubtitleParser(string text, string extension, CancellationToken cancellationToken)
     {
         _cancellationToken = cancellationToken;
@@ -67,6 +76,10 @@ internal sealed class SubtitleParser
         return "MicroDVD/SubViewer";
     }
 
+    /// <summary>
+    /// 解析字幕文本并返回按开始时间升序排列的字幕条目列表。
+    /// </summary>
+    /// <returns>按开始时间升序排列的字幕条目列表；若文本全为空白，则返回空列表。</returns>
     internal IReadOnlyList<Cue> Parse()
     {
         _cancellationToken.ThrowIfCancellationRequested();

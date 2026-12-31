@@ -6,7 +6,13 @@ using static DotNetCampus.MediaPlayer.MediaFoundation.Interop.MediaEngineNative;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation;
 
-/// <summary>单媒体源会话。所有操作及释放均在创建 STA 上完成，窗口由调用方持有。</summary>
+/// <summary>
+/// 基于 Media Foundation MediaEngine 的单媒体源播放会话。
+/// </summary>
+/// <remarks>
+/// 所有操作与 <see cref="Dispose"/> 均必须在创建会话的 STA 线程上执行。
+/// 窗口模式借用调用方持有的窗口句柄；帧服务器模式借用调用方持有的 D3D11 设备。
+/// </remarks>
 public sealed partial class MediaEngineSession : IMediaSession
 {
     private readonly Thread _owner = Thread.CurrentThread;
@@ -25,7 +31,14 @@ public sealed partial class MediaEngineSession : IMediaSession
     private bool _opened;
     private bool _failed;
 
-    /// <summary>借用有效的 HWND 和能异步投递到当前 STA 的上下文。</summary>
+    /// <summary>
+    /// 初始化窗口渲染模式的 <see cref="MediaEngineSession"/> 实例。
+    /// </summary>
+    /// <param name="hwnd">用于呈现视频的有效播放窗口句柄（HWND），由调用方持有并管理生命周期。</param>
+    /// <param name="context">能够将异步通知投递回当前 STA 线程的同步上下文。</param>
+    /// <remarks>
+    /// 必须在 STA 线程上调用此构造函数。
+    /// </remarks>
     public MediaEngineSession(nint hwnd, SynchronizationContext context) : this(hwnd, 0, context)
     {
     }
@@ -80,7 +93,14 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     }
 
-    /// <summary>启动异步加载；更换媒体源需释放并新建会话。</summary>
+    /// <summary>
+    /// 异步打开指定媒体源。
+    /// </summary>
+    /// <param name="source">本地文件路径或媒体 URI。</param>
+    /// <remarks>
+    /// 每个播放会话仅允许打开一次；如需切换媒体源，应释放当前会话并新建会话。
+    /// 若本地字节流不受原生支持，会话将按需触发兼容输入转码并重试打开。
+    /// </remarks>
     public void Open(string source)
     {
         VerifyAccess();
@@ -113,7 +133,13 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     }
 
-    /// <summary>主路径失败后，由调用方在新会话中选择以本地文件字节流打开。</summary>
+    /// <summary>
+    /// 以本地文件字节流方式异步打开媒体源。
+    /// </summary>
+    /// <param name="path">本地媒体文件路径。</param>
+    /// <remarks>
+    /// 适用于常规路径打开失败后，由调用方在新播放会话中改用字节流方式加载的场景。
+    /// </remarks>
     public void OpenFileStream(string path)
     {
         VerifyAccess();
@@ -260,27 +286,42 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     }
 
-    /// <summary>打开绝对 URI 或相对文件路径。</summary>
+    /// <summary>
+    /// 异步打开绝对 URI 或相对文件路径表示的媒体源。
+    /// </summary>
+    /// <param name="source">媒体源 URI。</param>
     public void Open(Uri source)
     {
         ArgumentNullException.ThrowIfNull(source);
         Open(source.OriginalString);
     }
 
-    /// <summary>开始或继续播放。</summary>
+    /// <summary>
+    /// 开始或继续播放。
+    /// </summary>
     public void Play() => Change(nameof(Play), 0, static (e, _) => e.Play());
 
-    /// <summary>暂停播放。</summary>
+    /// <summary>
+    /// 暂停播放。
+    /// </summary>
     public void Pause() => Change(nameof(Pause), 0, static (e, _) => e.Pause());
 
-    /// <summary>请求跳转到指定时间。</summary>
+    /// <summary>
+    /// 请求将播放位置跳转到指定时间。
+    /// </summary>
+    /// <param name="position">目标播放位置。</param>
     public void Seek(TimeSpan position) => Change
         (nameof(IMFMediaEngine.SetCurrentTime), position, static (e, p) => e.SetCurrentTime(p.TotalSeconds));
 
+    /// <summary>
+    /// 获取当前播放位置。
+    /// </summary>
     public TimeSpan Position => Read
         (nameof(IMFMediaEngine.GetCurrentTime), static e => TimeSpan.FromSeconds(e.GetCurrentTime()));
 
-    /// <summary>未知或无限时长返回 null。</summary>
+    /// <summary>
+    /// 获取媒体时长；若时长未知或为无限流，则返回 <see langword="null"/>。
+    /// </summary>
     public TimeSpan? Duration => Read<TimeSpan?>
     (
         nameof(IMFMediaEngine.GetDuration), static e =>
@@ -290,18 +331,27 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     );
 
+    /// <summary>
+    /// 获取或设置音量。
+    /// </summary>
     public double Volume
     {
         get => Read(nameof(IMFMediaEngine.GetVolume), static e => e.GetVolume());
         set => Change(nameof(IMFMediaEngine.SetVolume), value, static (e, v) => e.SetVolume(v));
     }
 
+    /// <summary>
+    /// 获取或设置是否静音。
+    /// </summary>
     public bool IsMuted
     {
         get => Read(nameof(IMFMediaEngine.GetMuted), static e => e.GetMuted() != 0);
         set => Change(nameof(IMFMediaEngine.SetMuted), value, static (e, v) => e.SetMuted(v ? 1 : 0));
     }
 
+    /// <summary>
+    /// 获取或设置倍速。
+    /// </summary>
     public double PlaybackRate
     {
         get => Read(nameof(IMFMediaEngine.GetPlaybackRate), static e => e.GetPlaybackRate());
@@ -309,7 +359,7 @@ public sealed partial class MediaEngineSession : IMediaSession
         (
             nameof(IMFMediaEngine.SetPlaybackRate), value, static (engine, rate) =>
             {
-                // Media Engine 在 Play 时会重新应用默认速率。
+                // MediaEngine 在调用 Play 时会重新应用默认倍速，因此需要同步更新默认倍速。
                 Check(engine.SetPlaybackRate(rate), nameof(IMFMediaEngine.SetPlaybackRate));
                 engine.SetDefaultPlaybackRate(rate);
                 return 0;
@@ -317,6 +367,9 @@ public sealed partial class MediaEngineSession : IMediaSession
         );
     }
 
+    /// <summary>
+    /// 获取当前媒体的原生视频尺寸（像素）；若无视频流则返回 <c>(0, 0)</c>。
+    /// </summary>
     public (uint Width, uint Height) VideoSize => Read
     (
         nameof(IMFMediaEngine.GetNativeVideoSize), static e =>
@@ -331,7 +384,14 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     );
 
-    /// <summary>按 HWND 客户区物理像素设置目标矩形，帧服务器或零尺寸不更新。</summary>
+    /// <summary>
+    /// 按播放窗口客户区的物理像素尺寸设置视频显示目标矩形。
+    /// </summary>
+    /// <param name="width">客户区宽度（物理像素）。</param>
+    /// <param name="height">客户区高度（物理像素）。</param>
+    /// <remarks>
+    /// 在帧服务器模式下或任一维度为 0 时不执行更新。
+    /// </remarks>
     public void Resize(int width, int height)
     {
         VerifyAccess();
@@ -344,6 +404,7 @@ public sealed partial class MediaEngineSession : IMediaSession
         {
             throw new ArgumentOutOfRangeException(nameof(height), height, null);
         }
+
         if (_frameServer || width == 0 || height == 0)
         {
             return;
@@ -401,7 +462,12 @@ public sealed partial class MediaEngineSession : IMediaSession
         }
     }
 
-    /// <summary>先停止接收事件，再关闭并释放引擎，最后平衡 MFStartup。</summary>
+    /// <summary>
+    /// 释放播放会话占用的 Media Foundation 与兼容输入资源。
+    /// </summary>
+    /// <remarks>
+    /// 先停止接收原生事件，再关闭并释放 MediaEngine 实例，最后调用 <c>MFShutdown</c> 与构造时的 <c>MFStartup</c> 配对。
+    /// </remarks>
     public void Dispose()
     {
         if (_disposed)

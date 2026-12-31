@@ -11,6 +11,9 @@ using Microsoft.Win32;
 
 namespace WpfDemo;
 
+/// <summary>
+/// WPF 统一播放器控件演示应用的主窗口。
+/// </summary>
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _poll = new(DispatcherPriority.Background)
@@ -26,7 +29,9 @@ public partial class MainWindow : Window
     private bool _scrubbing;
     private TimeSpan _duration;
 
-    /// <summary>配置本地 FFmpeg 并初始化播放窗口。</summary>
+    /// <summary>
+    /// 初始化 <see cref="MainWindow"/> 实例，配置本地 FFmpeg 并初始化播放窗口。
+    /// </summary>
     public MainWindow()
     {
         var (language, mediaPath) = ParseArguments(Environment.GetCommandLineArgs());
@@ -140,7 +145,7 @@ public partial class MainWindow : Window
         _fallback = error;
         _engine = PlaybackEngine.FFmpeg;
         ResetTimeline();
-        // 已打开的媒体回退时，组合控件不会再次发送 Opened。
+        // 已打开的媒体回退时，统一播放器控件不会再次触发 Opened。
         if (Player.Children is [FFmpegView view])
         {
             view.Opened += OnOpened;
@@ -367,6 +372,7 @@ public partial class MainWindow : Window
         StatusText.Text = text.BackendStatus.ToString(EngineName, status);
     }
 
+    /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         _poll.Stop();

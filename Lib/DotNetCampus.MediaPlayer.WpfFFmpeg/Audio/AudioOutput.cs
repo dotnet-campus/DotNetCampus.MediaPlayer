@@ -4,7 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace DotNetCampus.MediaPlayer.WpfFFmpeg;
 
-/// <summary>由播放线程独占。所有采样计数均以双声道采样帧为单位。</summary>
+/// <summary>
+/// 管理 FFmpeg 音轨解码与本地音频设备输出。
+/// </summary>
+/// <remarks>
+/// 由播放线程独占使用；所有采样计数均以双声道采样帧为单位。优先使用 WASAPI 设备，不可用时自动回退到 WaveOut 设备。
+/// </remarks>
 internal sealed class AudioOutput : IDisposable
 {
     private readonly string _path;
@@ -64,7 +69,12 @@ internal sealed class AudioOutput : IDisposable
         set => _volume = Math.Clamp(value, 0, 1);
     }
 
-    // 上层暂停后设置，随后 Seek 使新比例与新缓冲同时生效。
+    /// <summary>
+    /// 获取或设置音频播放倍速。
+    /// </summary>
+    /// <remarks>
+    /// 由上层暂停后设置，随后通过 <see cref="Seek(TimeSpan)"/> 使新倍速与新音频缓冲同时生效。
+    /// </remarks>
     internal double PlaybackRate
     {
         get;
@@ -188,7 +198,9 @@ internal sealed class AudioOutput : IDisposable
         }
     }
 
-    /// <summary>先收回设备持有的缓冲区，再释放解码资源。</summary>
+    /// <summary>
+    /// 先收回并释放音频设备持有的缓冲区，再释放音频解码资源。
+    /// </summary>
     public void Dispose()
     {
         _disposed = true;

@@ -15,15 +15,23 @@ namespace DotNetCampus.MediaPlayer.Wpf.Tests;
 [TestClass, DoNotParallelize]
 public class AutoCompatibilityTests
 {
-    /// <summary>逐个实播 Video1 样本，记录自动引擎选择、时钟和画面证据。</summary>
+    /// <summary>
+    /// 逐个实播 Video1 样本，记录统一播放器控件（<see cref="MediaPlayerControl"/>）的引擎选择、自动回退、时钟推进与画面证据。
+    /// </summary>
     [TestMethod]
     public async Task AutomaticPlaybackAsync()
     {
         var root = ProjectRoot();
         var assets = Path.Combine(root, "Assets/Video/Video1");
-        if (!Directory.Exists(assets)) Assert.Inconclusive($"Missing: {assets}");
+        if (!Directory.Exists(assets))
+        {
+            Assert.Inconclusive($"Missing: {assets}");
+        }
         var files = Directory.GetFiles(assets);
-        if (files.Length == 0) Assert.Inconclusive($"Empty: {assets}");
+        if (files.Length == 0)
+        {
+            Assert.Inconclusive($"Empty: {assets}");
+        }
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
         global::FFmpeg.AutoGen.ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
         var directory = Directory.CreateDirectory(Path.Combine(root, "artifacts/compatibility"));
@@ -37,7 +45,10 @@ public class AutoCompatibilityTests
             Trace.WriteLine($"[AutoCompatibilityTests][Result] {name} {detail}");
             await report.WriteLineAsync($"{name} {detail}");
             await report.FlushAsync();
-            if (!passed) failures.Add(name);
+            if (!passed)
+            {
+                failures.Add(name);
+            }
         }
         Assert.AreEqual(0, failures.Count, string.Join(", ", failures));
     }
@@ -74,7 +85,9 @@ public class AutoCompatibilityTests
                     advanced = false;
                     position = player.Position;
                     if (player.Children[0] is FFmpegView view)
+                    {
                         view.FirstFramePresented += (_, _) => frame = "FirstFramePresented";
+                    }
                     Record("Fallback", error);
                 };
                 player.Failed += (_, error) => { failed = true; Record("Failed", error); };
@@ -97,14 +110,20 @@ public class AutoCompatibilityTests
                 while (!failed)
                 {
                     await Task.Delay(100);
-                    if (failed) break;
+                    if (failed)
+                    {
+                        break;
+                    }
                     var current = player.Position;
                     if (current > position && changes < 2 && player.Children[0] is HwndView mf)
                     {
                         var sample = SampleClient(owner, mf.Handle);
                         if (sample is not null)
                         {
-                            if (previous is not null && HasChanged(previous, sample)) changes++;
+                            if (previous is not null && HasChanged(previous, sample))
+                            {
+                                changes++;
+                            }
                             frame = changes >= 2 ? "HwndNonBlackChanged" : "Unconfirmed(InsufficientChange)";
                             previous = sample;
                         }
@@ -112,8 +131,13 @@ public class AutoCompatibilityTests
                     advanced |= current > position;
                     position = current;
                     if (frame == "NotDetected" && player.Children[0] is FFmpegView { Source: not null })
+                    {
                         frame = "Source";
-                    if (ended || (advanced && position.TotalSeconds >= 2 && frame != "NotDetected")) break;
+                    }
+                    if (ended || (advanced && position.TotalSeconds >= 2 && frame != "NotDetected"))
+                    {
+                        break;
+                    }
                     if (watch.Elapsed.TotalSeconds >= 10)
                     {
                         timeout = true;
@@ -166,7 +190,12 @@ public class AutoCompatibilityTests
     {
         var changed = 0;
         for (var i = 0; i < current.Length; i++)
-            if (Math.Abs(previous[i] - current[i]) >= 20) changed++;
+        {
+            if (Math.Abs(previous[i] - current[i]) >= 20)
+            {
+                changed++;
+            }
+        }
         return changed >= current.Length / 10;
     }
 
@@ -174,19 +203,34 @@ public class AutoCompatibilityTests
     {
         // GetDC(0) 会取得桌面 DC，必须先确认是本次测试的可见子窗口。
         if (owner == 0 || hwnd == 0 || !IsChild(owner, hwnd) || !IsWindowVisible(hwnd) ||
-            !GetClientRect(hwnd, out var rect) || rect.Right < 32 || rect.Bottom < 24) return null;
+            !GetClientRect(hwnd, out var rect) || rect.Right < 32 || rect.Bottom < 24)
+        {
+            return null;
+        }
 
         var source = GetDC(hwnd);
-        if (source == 0) return null;
+        if (source == 0)
+        {
+            return null;
+        }
         nint memory = 0, bitmap = 0, original = 0;
         try
         {
             memory = CreateCompatibleDC(source);
-            if (memory == 0) return null;
+            if (memory == 0)
+            {
+                return null;
+            }
             bitmap = CreateCompatibleBitmap(source, rect.Right, rect.Bottom);
-            if (bitmap == 0) return null;
+            if (bitmap == 0)
+            {
+                return null;
+            }
             original = SelectObject(memory, bitmap);
-            if (original == 0 || !BitBlt(memory, 0, 0, rect.Right, rect.Bottom, source, 0, 0, 0x00CC0020)) return null;
+            if (original == 0 || !BitBlt(memory, 0, 0, rect.Right, rect.Bottom, source, 0, 0, 0x00CC0020))
+            {
+                return null;
+            }
 
             // 只保留亮度网格，排除黑帧、纯色背景和无效读数。
             var values = new byte[16 * 12];
@@ -196,17 +240,32 @@ public class AutoCompatibilityTests
                 var x = (2 * (i % 16) + 1) * rect.Right / 32;
                 var y = (2 * (i / 16) + 1) * rect.Bottom / 24;
                 var color = GetPixel(memory, x, y);
-                if (color == uint.MaxValue) return null;
+                if (color == uint.MaxValue)
+                {
+                    return null;
+                }
                 values[i] = (byte)(((color & 255) * 3 + ((color >> 8) & 255) * 6 + ((color >> 16) & 255)) / 10);
-                if (values[i] > 24) bright++;
+                if (values[i] > 24)
+                {
+                    bright++;
+                }
             }
             return bright >= values.Length / 10 && values.Max() - values.Min() >= 24 ? values : null;
         }
         finally
         {
-            if (original != 0) SelectObject(memory, original);
-            if (bitmap != 0) DeleteObject(bitmap);
-            if (memory != 0) DeleteDC(memory);
+            if (original != 0)
+            {
+                SelectObject(memory, original);
+            }
+            if (bitmap != 0)
+            {
+                DeleteObject(bitmap);
+            }
+            if (memory != 0)
+            {
+                DeleteDC(memory);
+            }
             ReleaseDC(hwnd, source);
         }
     }

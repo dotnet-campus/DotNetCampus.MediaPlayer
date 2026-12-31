@@ -6,7 +6,9 @@ using FFmpeg.AutoGen;
 
 namespace DotNetCampus.MediaPlayer.WpfFFmpeg;
 
-/// <summary>独占音轨输入和解码资源，按定位点对齐双声道 PCM。</summary>
+/// <summary>
+/// 独占音轨输入和解码资源，按定位点对齐并输出双声道 PCM 数据。
+/// </summary>
 internal sealed unsafe class AudioDecoder : IDisposable
 {
     private const int Rate = AudioDevice.Rate;
@@ -152,7 +154,13 @@ internal sealed unsafe class AudioDecoder : IDisposable
         }
     }
 
-    // firstFrame 和返回值按双声道帧计数，destination 按交错采样值计数。
+    /// <summary>
+    /// 从当前音轨读取并填充对齐后的双声道 16 位 PCM 采样数据。
+    /// </summary>
+    /// <param name="destination">接收交错双声道采样值的目标缓冲区。</param>
+    /// <param name="firstFrame">本次读取对应的起始设备帧序号（按双声道帧计数）。</param>
+    /// <param name="budget">单次调用允许执行的剩余解码步数预算。</param>
+    /// <returns>实际写入 <paramref name="destination"/> 的双声道帧数。</returns>
     internal int Read(Span<short> destination, long firstFrame, ref int budget)
     {
         ThrowIfDisposed();
@@ -389,7 +397,9 @@ internal sealed unsafe class AudioDecoder : IDisposable
         }
     }
 
-    /// <summary>在解码线程释放重采样器、解码器及独立输入。</summary>
+    /// <summary>
+    /// 在解码线程释放重采样器、解码器及独立媒体输入上下文。
+    /// </summary>
     public void Dispose()
     {
         FreeResampler();

@@ -79,7 +79,7 @@ public sealed partial class D3DImageView
             return;
         }
 
-        // 首帧提交前的连续故障属于同一次恢复，防止无效设备反复重建。
+        // 首帧呈现前的连续故障视为同一次设备丢失恢复，防止无效设备反复重建。
         _recoveryCause = cause;
         Trace.WriteLine($"[D3DImageView][Recover] Hwnd={hwnd} Source={source} HResult=0x{cause.HResult:X8} {cause}");
         try

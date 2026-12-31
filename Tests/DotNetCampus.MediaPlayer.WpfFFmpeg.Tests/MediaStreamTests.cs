@@ -14,7 +14,9 @@ public class MediaStreamTests
     private static string Report([CallerFilePath] string file = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "../../artifacts/compatibility/streams.txt"));
 
-    /// <summary>每轮诊断重新生成清单。</summary>
+    /// <summary>
+    /// 每轮诊断前重置输出清单文件。
+    /// </summary>
     [ClassInitialize]
     public static void Initialize(TestContext context)
     {
@@ -22,11 +24,16 @@ public class MediaStreamTests
         File.WriteAllText(Report(), string.Empty);
     }
 
-    /// <summary>只读记录样本的原始文件头、容器及所有媒体流。</summary>
+    /// <summary>
+    /// 使用 FFmpeg 只读探测并记录样本的原始文件头、容器及所有媒体流信息。
+    /// </summary>
     [TestMethod, DynamicData(nameof(VideoCompatibilityTests.Videos), typeof(VideoCompatibilityTests))]
     public void WhenProbingSampleThenRecordStreams(string path)
     {
-        if (string.IsNullOrEmpty(path)) Assert.Inconclusive();
+        if (string.IsNullOrEmpty(path))
+        {
+            Assert.Inconclusive();
+        }
 
         var entry = new StringBuilder(path);
         try
@@ -86,7 +93,10 @@ public class MediaStreamTests
 
     private static unsafe void Check(int result, string operation)
     {
-        if (result >= 0) return;
+        if (result >= 0)
+        {
+            return;
+        }
         byte* buffer = stackalloc byte[1024];
         ffmpeg.av_strerror(result, buffer, 1024);
         throw new InvalidDataException($"{operation}: {result} | {Marshal.PtrToStringUTF8((nint)buffer)}");

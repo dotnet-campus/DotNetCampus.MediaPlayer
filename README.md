@@ -2,37 +2,25 @@
 
 [![构建与测试](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml/badge.svg)](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml)
 
-DotNetCampus.MediaPlayer 是面向 Windows 应用的 .NET 音视频播放库。可以直接使用独立于 UI 框架的 Media Foundation 播放会话，也可以在 WPF 中使用现成的播放器控件。统一控件支持 Media Foundation 和 FFmpeg 两种引擎。
+面向 Windows 的 .NET 音视频播放库（支持 .NET 6+）。可以直接用不依赖 UI 框架的 Media Foundation 播放会话，也可以在 WPF 里直接放播放器控件，支持 Media Foundation 和 FFmpeg 双引擎。
+
+## 安装
+
+按需要安装对应的 NuGet 包：
+
+| 场景 | NuGet 包 |
+| --- | --- |
+| 自己管理窗口或 Direct3D 设备 | `DotNetCampus.MediaPlayer.MediaFoundation` |
+| WPF 中只用系统 Media Foundation | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
+| WPF 中只用 FFmpeg | `DotNetCampus.MediaPlayer.WpfFFmpeg` |
+| WPF 中用双引擎统一控件 | `DotNetCampus.MediaPlayer.Wpf` |
+| 双引擎单程序集版本 | `DotNetCampus.MediaPlayer.AllInOneWpf` |
 
 ## 用法
 
-在面向 .NET 6 至 .NET 10 的 Windows 项目中，通过 NuGet 选择适合的包：
+### WPF 控件
 
-| 使用场景 | NuGet 包 |
-| --- | --- |
-| 自行管理窗口或 Direct3D 设备 | `DotNetCampus.MediaPlayer.MediaFoundation` |
-| 在 WPF 中使用系统播放器 | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
-| 在 WPF 中使用 FFmpeg | `DotNetCampus.MediaPlayer.WpfFFmpeg` |
-| 在 WPF 中使用统一的双引擎控件 | `DotNetCampus.MediaPlayer.Wpf` |
-| 将双引擎播放器代码合并为一个程序集 | `DotNetCampus.MediaPlayer.AllInOneWpf` |
-
-### 使用原生窗口
-
-安装 `DotNetCampus.MediaPlayer.MediaFoundation`。在具有消息循环的 STA 线程上，将窗口句柄 `hwnd` 和当前线程的同步上下文传给播放会话：
-
-```csharp
-var session = new DotNetCampus.MediaPlayer.MediaFoundation.MediaEngineSession(
-    hwnd, SynchronizationContext.Current!);
-session.Failed += (_, error) => System.Diagnostics.Trace.TraceError(error.ToString());
-session.Opened += (_, _) => session.Play();
-session.Open(@"D:\视频\示例.mp4");
-```
-
-在窗口尺寸变化时调用 `session.Resize(width, height)`，传入客户区的物理像素尺寸。每个会话打开一个媒体文件，在销毁窗口前于创建线程调用 `session.Dispose()`。
-
-### 使用 WPF 控件
-
-安装 `DotNetCampus.MediaPlayer.Wpf`，在 `MainWindow.xaml` 中声明播放器：
+安装 `DotNetCampus.MediaPlayer.Wpf`，在 XAML 中加入 `MediaPlayerControl`：
 
 ```xml
 <Window x:Class="MyApp.MainWindow"
@@ -45,9 +33,7 @@ session.Open(@"D:\视频\示例.mp4");
 </Window>
 ```
 
-如果改用 `DotNetCampus.MediaPlayer.AllInOneWpf`，只需将 `xmlns:media` 中的 `assembly` 改为 `DotNetCampus.MediaPlayer.AllInOneWpf`，保留原来的 `clr-namespace`。
-
-在 `MainWindow.xaml.cs` 中处理事件，窗口加载后打开文件，媒体就绪后开始播放：
+> 如果用的是 `DotNetCampus.MediaPlayer.AllInOneWpf`，把上面 `xmlns:media` 里的 `assembly` 改成 `DotNetCampus.MediaPlayer.AllInOneWpf` 即可。
 
 ```csharp
 private void OnWindowLoaded(object sender, RoutedEventArgs e) => Player.Open(@"D:\视频\示例.mp4");
@@ -56,8 +42,24 @@ private void OnMediaFailed(object? sender, Exception error) => System.Diagnostic
 private void OnWindowClosed(object? sender, EventArgs e) => Player.Dispose();
 ```
 
-`Pause()` 保留播放位置，`Stop()` 回到起点，`Close()` 关闭当前媒体。默认优先使用 Media Foundation，无法播放本地媒体时可切换到 FFmpeg。使用 FFmpeg 时，请部署与进程架构一致的 FFmpeg 7.1 动态库，并在打开媒体前将 `FFmpeg.AutoGen.ffmpeg.RootPath` 指向动态库目录。
+`Engine="Automatic"` 下默认先用 Media Foundation，遇到本地文件无法播放时会自动切到 FFmpeg。
 
-## 参与贡献
+用到 FFmpeg 时，需要随程序部署同架构的 FFmpeg 7.1 动态库，并在打开媒体前设置好 `FFmpeg.AutoGen.ffmpeg.RootPath`。
 
-欢迎通过 [Issue](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/issues) 反馈问题、分享使用场景或提出建议，也欢迎提交 Pull Request 改进代码、文档和示例。
+### 原生窗口
+
+如果不用 WPF，可以只装 `DotNetCampus.MediaPlayer.MediaFoundation`，把窗口句柄 `hwnd` 和当前线程的 `SynchronizationContext` 传给 `MediaEngineSession`：
+
+```csharp
+var session = new DotNetCampus.MediaPlayer.MediaFoundation.MediaEngineSession(
+    hwnd, SynchronizationContext.Current!);
+session.Failed += (_, error) => System.Diagnostics.Trace.TraceError(error.ToString());
+session.Opened += (_, _) => session.Play();
+session.Open(@"D:\视频\示例.mp4");
+```
+
+窗口尺寸变化时调用 `session.Resize(width, height)`（传客户区物理像素），关闭窗口前记得 `Dispose()`。
+
+## 贡献
+
+欢迎提 [Issue](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/issues) 或 Pull Request。

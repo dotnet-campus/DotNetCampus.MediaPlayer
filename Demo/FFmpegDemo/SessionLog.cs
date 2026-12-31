@@ -4,10 +4,18 @@ using System.Runtime.ExceptionServices;
 
 namespace FFmpegDemo;
 
+/// <summary>
+/// 将当前运行会话的 <see cref="Trace"/> 输出写入本地文件的会话日志监听器。
+/// </summary>
+/// <param name="fileName">会话日志文件的完整路径。</param>
 internal sealed class SessionLog(string fileName) : TraceListener
 {
     private readonly StreamWriter _writer = new(new FileStream(fileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
     private ExceptionDispatchInfo? _failure;
+
+    /// <summary>
+    /// 获取会话日志文件的完整路径。
+    /// </summary>
     internal string FileName => fileName;
 
     /// <inheritdoc />
@@ -20,11 +28,21 @@ internal sealed class SessionLog(string fileName) : TraceListener
     {
         lock (_writer)
         {
-            if (_failure != null) return;
+            if (_failure != null)
+            {
+                return;
+            }
+
             try
             {
-                if (line) _writer.WriteLine(message);
-                else _writer.Write(message);
+                if (line)
+                {
+                    _writer.WriteLine(message);
+                }
+                else
+                {
+                    _writer.Write(message);
+                }
             }
             catch (Exception error) when (error is IOException or ObjectDisposedException or UnauthorizedAccessException)
             {
@@ -44,13 +62,19 @@ internal sealed class SessionLog(string fileName) : TraceListener
         }
     }
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
-            lock (_writer) _writer.Dispose();
+            lock (_writer)
+            {
+                _writer.Dispose();
+            }
+
             _failure?.Throw();
         }
+
         base.Dispose(disposing);
     }
 }

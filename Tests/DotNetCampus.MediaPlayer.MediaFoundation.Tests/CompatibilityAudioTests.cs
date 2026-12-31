@@ -12,14 +12,19 @@ public class CompatibilityAudioTests
     private static readonly Guid Subtype = new("F7E34C9A-42E8-4714-B74B-CB29D72C35E5");
     private static readonly Guid Pcm = new("00000001-0000-0010-8000-00AA00389B71");
 
-    /// <summary>验证兼容转换最终交付的 MP4，而非中间提取的 MP3。</summary>
+    /// <summary>
+    /// 验证兼容转码最终交付的 MP4 文件包含可听的 AAC 音频，而非中间提取的 MP3。
+    /// </summary>
     [TestMethod]
     [DataRow("8.flv")]
     [DataRow("12.swf")]
     public void ConvertedMovieContainsAudibleAac(string name)
     {
         var path = SamplePath(name);
-        if (!File.Exists(path)) Assert.Inconclusive($"Missing sample: {path}");
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"Missing sample: {path}");
+        }
         var type = typeof(MediaEngineSession).Assembly.GetType("DotNetCampus.MediaPlayer.MediaFoundation.CompatibilitySource", true)!;
         var convert = type.GetMethod("ConvertFile", BindingFlags.Static | BindingFlags.NonPublic)!
             .CreateDelegate<Func<string, CancellationToken, string?>>();
@@ -95,9 +100,15 @@ public class CompatibilityAudioTests
                         try
                         {
                             int count = checked((int)length) / 2;
-                            if (samples.Length < count) samples = new short[count];
+                            if (samples.Length < count)
+                            {
+                                samples = new short[count];
+                            }
                             Marshal.Copy(data, samples, 0, count);
-                            for (int i = 0; i < count; i++) peak = Math.Max(peak, Math.Abs((int)samples[i]));
+                            for (int i = 0; i < count; i++)
+                            {
+                                peak = Math.Max(peak, Math.Abs((int)samples[i]));
+                            }
                             bytes += length;
                             end = time + length * TimeSpan.TicksPerSecond / bytesPerSecond;
                         }
@@ -108,7 +119,10 @@ public class CompatibilityAudioTests
                 finally { Marshal.Release(sample); }
             }
             Assert.AreEqual(0u, flags & 0x21);
-            if ((flags & 2) != 0) break;
+            if ((flags & 2) != 0)
+            {
+                break;
+            }
         }
         double seconds = (double)bytes / bytesPerSecond;
         Console.WriteLine($"[CompatibilityAudio][Decode] File={name} Codec=AAC Seconds={seconds:F3} End={TimeSpan.FromTicks(end)} Peak={peak}");
@@ -117,13 +131,21 @@ public class CompatibilityAudioTests
         Assert.AreEqual(seconds, TimeSpan.FromTicks(end).TotalSeconds, 0.1);
     }
 
-    // SDK 虚表槽位包括 IUnknown 和继承的 IMFAttributes，独立于产品互操作声明。
+    /// <summary>
+    /// 按 COM 虚表槽位获取对应方法的托管委托。
+    /// </summary>
+    /// <remarks>
+    /// SDK 虚表槽位包含 IUnknown 和继承的 IMFAttributes，独立于产品代码的互操作声明。
+    /// </remarks>
     private static T Method<T>(nint instance, int slot) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(instance), slot * IntPtr.Size));
 
     private static void Check(int hr, [CallerArgumentExpression(nameof(hr))] string operation = "")
     {
-        if (hr < 0) throw new COMException($"{operation}: 0x{hr:X8}", hr);
+        if (hr < 0)
+        {
+            throw new COMException($"{operation}: 0x{hr:X8}", hr);
+        }
     }
 
     private delegate int SelectStream(nint self, uint stream, int selected);
