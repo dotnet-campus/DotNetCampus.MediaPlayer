@@ -262,7 +262,7 @@ internal static partial class EmbeddedSubtitleReader
             }
 
             var nanos = duration.HasValue ? checked(duration.Value * _timestampScale) : track.DefaultDuration;
-            // SimpleBlock has no end timestamp. Use the next block, with a finite fallback for the last cue.
+            // Matroska 的 SimpleBlock 不包含结束时间戳；用下一条字幕的开始时间截断，最后一条则回退为固定时长。
             var end = start + (nanos == 0 ? TimeSpan.FromSeconds(5) : TimeSpan.FromTicks(nanos / 100));
             if (end <= TimeSpan.Zero || end <= start)
             {

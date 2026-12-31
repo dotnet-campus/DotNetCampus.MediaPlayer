@@ -8,7 +8,9 @@ namespace DotNetCampus.MediaPlayer.Wpf.Tests;
 [TestClass]
 public class EmbeddedSubtitleReaderTests
 {
-    /// <summary>验证容器中的语言、非零起始时间、持续时间和 UTF-8 正文。</summary>
+    /// <summary>
+    /// 验证容器内嵌字幕轨的语言、非零起始时间、持续时间和 UTF-8 正文解析。
+    /// </summary>
     [TestMethod]
     [DataRow(".mkv")]
     [DataRow(".mp4")]
@@ -39,7 +41,7 @@ public class EmbeddedSubtitleReaderTests
             .. Element("4D80", "Test"u8.ToArray()), .. Element("5741", "Test"u8.ToArray())]);
         var track = Element("AE", [.. Element("D7", [1]), .. Element("73C5", [1]), .. Element("83", [17]),
             .. Element("86", "S_TEXT/UTF8"u8.ToArray()), .. Element("22B59C", "fra"u8.ToArray())]);
-        // 2 ms per tick: cluster 500 + relative 100, duration 750.
+        // 每刻度 2 ms：Cluster 时间 500 + 块相对时间 100，持续时间 750。
         var block = Element("A1", [0x81, 0, 100, 0, .. "Café"u8]);
         var group = Element("A0", [.. block, .. Element("9B", [2, 0xEE])]);
         var cluster = Element("1F43B675", [.. Element("E7", [1, 0xF4]), .. group]);
@@ -51,14 +53,17 @@ public class EmbeddedSubtitleReaderTests
         static byte[] Words(params int[] values)
         {
             var bytes = new byte[values.Length * 4];
-            for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(i * 4), values[i]);
+            for (var i = 0; i < values.Length; i++)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(i * 4), values[i]);
+            }
             return bytes;
         }
 
         static byte[] Box(string type, byte[] data) => [.. Words(data.Length + 8), .. System.Text.Encoding.ASCII.GetBytes(type), .. data];
 
         var ftyp = Box("ftyp", [.. "isom"u8, .. Words(0), .. "isom3gp6"u8]);
-        // One chunk: an empty tx3g sample followed by a length-prefixed UTF-8 sample.
+        // 单个 Chunk：先放一个空的 tx3g 样本，再跟一个带长度前缀的 UTF-8 样本。
         var mdat = Box("mdat", [0, 0, 0, 5, .. "Café"u8]);
         var matrix = Words(65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30);
         var mvhd = Box("mvhd", [.. Words(0, 0, 0, 1000, 2700, 65536, 1 << 24, 0, 0), .. matrix, .. new byte[24], .. Words(2)]);

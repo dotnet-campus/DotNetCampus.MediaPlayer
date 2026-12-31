@@ -10,11 +10,15 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf.Tests;
 [TestClass]
 public class PlaybackTests
 {
-    /// <summary>验证 MFPlay HWND 播放位置推进。</summary>
+    /// <summary>
+    /// 验证 MFPlay 引擎在 HWND 播放视图（<see cref="HwndView"/>）下正常推进播放位置。
+    /// </summary>
     [TestMethod]
     public void MfPlayAdvancesPosition() => RunPlayback(useMfPlay: true);
 
-    /// <summary>验证 D3DImage 呈现首帧时具有视频尺寸。</summary>
+    /// <summary>
+    /// 验证 D3DImage 播放视图（<see cref="D3DImageView"/>）呈现首帧时具有有效视频尺寸。
+    /// </summary>
     [TestMethod]
     public void D3DImagePresentsFirstVideoFrame() => RunPlayback(useMfPlay: false);
 
@@ -22,7 +26,9 @@ public class PlaybackTests
     {
         var path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../Assets/Video/视频.mp4"));
         if (!File.Exists(path))
+        {
             Assert.Inconclusive($"Path={path}");
+        }
 
         var stage = "Initialize";
         var passed = false;
@@ -57,7 +63,9 @@ public class PlaybackTests
             timer.Tick += (_, _) =>
             {
                 if (clock.Elapsed >= TimeSpan.FromSeconds(30))
+                {
                     Fail(timer, new TimeoutException($"Elapsed={clock.Elapsed}"));
+                }
             };
 
             try
@@ -78,7 +86,10 @@ public class PlaybackTests
                         {
                             var position = view.Position;
                             stage = $"Position Initial={initial} Position={position}";
-                            if (position <= initial) return;
+                            if (position <= initial)
+                            {
+                                return;
+                            }
                             passed = true;
                             frame.Continue = false;
                         };
@@ -133,8 +144,12 @@ public class PlaybackTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         if (!thread.Join(TimeSpan.FromSeconds(35)))
+        {
             Assert.Fail($"Path={path}; Stage={stage}; ThreadTimeout=35s; Warning={warning}");
+        }
         if (!passed || failure is not null)
+        {
             Assert.Fail($"Path={path}; Stage={stage}; HResult=0x{failure?.HResult:X8}; Error={failure}; Warning={warning}");
+        }
     }
 }

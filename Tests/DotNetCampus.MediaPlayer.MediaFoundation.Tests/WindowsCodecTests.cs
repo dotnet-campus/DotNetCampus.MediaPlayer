@@ -16,7 +16,9 @@ public class WindowsCodecTests
         @"real[ ._-]?(media|video|audio|player|networks|alternative|one)|helix|rv30|rv40|cook|sorenson|spark|flv|s263|rmvb|pncrt|drv[34]3260",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>只枚举注册声明，不实例化候选滤镜或解码器。</summary>
+    /// <summary>
+    /// 只枚举本机 Windows 与 Media Foundation 编解码器注册声明，不实例化候选滤镜或解码器。
+    /// </summary>
     [TestMethod]
     public void RecordWindowsCodecs()
     {
@@ -25,7 +27,10 @@ public class WindowsCodecTests
         report.WriteLine($"[WindowsCodecs][Start] Architecture={RuntimeInformation.ProcessArchitecture} RegistrationOnly=True");
         try
         {
-            if (Environment.Is64BitOperatingSystem) Scan(report, RegistryView.Registry64);
+            if (Environment.Is64BitOperatingSystem)
+            {
+                Scan(report, RegistryView.Registry64);
+            }
             Scan(report, RegistryView.Registry32);
             var mapper = (IFilterMapper2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("cda42200-bd88-11d0-bd4e-00a0c911ce86"), true)!)!;
             var startup = MFStartup(0x20070, 1);
@@ -47,7 +52,10 @@ public class WindowsCodecTests
             finally
             {
                 Marshal.ReleaseComObject(mapper);
-                if (startup >= 0) Marshal.ThrowExceptionForHR(MFShutdown());
+                if (startup >= 0)
+                {
+                    Marshal.ThrowExceptionForHR(MFShutdown());
+                }
             }
         }
         catch (SystemException ex)
@@ -75,7 +83,9 @@ public class WindowsCodecTests
                 || name.StartsWith("msacm.", StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
             report.WriteLine($"[WindowsCodecs][VfwDrivers] View={view} Hive={hive} Count={entries.Length}");
             foreach (var name in entries)
+            {
                 report.WriteLine($"[WindowsCodecs][Driver] Name={name} Module={drivers?.GetValue(name)}");
+            }
         }
 
         void ScanNames(RegistryKey root, string path, string action, params string[] fields)
@@ -84,12 +94,21 @@ public class WindowsCodecTests
             var matches = 0;
             foreach (var name in parent?.GetSubKeyNames() ?? [])
             {
-                if (path.Length == 0 && !Candidate.IsMatch(name)) continue;
+                if (path.Length == 0 && !Candidate.IsMatch(name))
+                {
+                    continue;
+                }
                 using var key = parent?.OpenSubKey(name);
                 var data = string.Join(" ", fields.Select(field => key?.GetValue(field)));
-                if (action != "RealNetworks" && name is not (".rm" or ".ra" or ".ram") && !Candidate.IsMatch(name + " " + data)) continue;
+                if (action != "RealNetworks" && name is not (".rm" or ".ra" or ".ram") && !Candidate.IsMatch(name + " " + data))
+                {
+                    continue;
+                }
                 report.WriteLine($"[WindowsCodecs][{action}] Key={name} Data={data}");
-                if (key?.GetValue("Source Filter") is string id) DescribeClass(report, classes, id);
+                if (key?.GetValue("Source Filter") is string id)
+                {
+                    DescribeClass(report, classes, id);
+                }
                 matches++;
             }
             report.WriteLine($"[WindowsCodecs][ScanRegistry] View={view} Path={root.Name}\\{path} Matches={matches}");
@@ -98,7 +117,10 @@ public class WindowsCodecTests
 
     private static void DescribeClass(TextWriter report, RegistryKey classes, string id)
     {
-        if (!Guid.TryParse(id, out var clsid)) return;
+        if (!Guid.TryParse(id, out var clsid))
+        {
+            return;
+        }
         using var key = classes.OpenSubKey($@"CLSID\{clsid:B}");
         using var server = key?.OpenSubKey("InprocServer32");
         report.WriteLine($"[WindowsCodecs][ResolveClass] View={classes.View} Clsid={clsid} Name={key?.GetValue(null)} Module={server?.GetValue(null)}");
@@ -152,10 +174,15 @@ public class WindowsCodecTests
     [DllImport("mfplat.dll")]
     private static extern int MFTEnum(Guid category, uint flags, [In] Guid[] input, nint output, nint attributes, out nint ids, out int count);
 
+    /// <summary>
+    /// 声明 DirectShow 滤镜映射接口的最小 COM 投影。
+    /// </summary>
+    /// <remarks>
+    /// 保留前三个 COM 虚表槽位占位，仅调用 <see cref="EnumMatchingFilters"/> 枚举接口。
+    /// </remarks>
     [ComImport, Guid("b79bb0b0-33c1-11d1-abe1-00a0c905f375"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IFilterMapper2
     {
-        // 保留前三个 COM 槽位，仅调用枚举接口。
         void Reserved1();
         void Reserved2();
         void Reserved3();

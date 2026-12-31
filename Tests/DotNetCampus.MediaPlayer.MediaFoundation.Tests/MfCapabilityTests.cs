@@ -11,14 +11,19 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation.Tests;
 [DoNotParallelize]
 public class MfCapabilityTests
 {
-    /// <summary>调查本机源解析及解码器注册情况，不启动播放。</summary>
+    /// <summary>
+    /// 调查本机 Media Foundation 源解析及解码器注册情况，不启动播放。
+    /// </summary>
     [TestMethod]
     public void RecordCapabilities()
     {
         var root = GetRoot();
         var directory = Path.Combine(root, "Assets", "Video", "Video1");
         string[] samples = Directory.Exists(directory) ? Directory.GetFiles(directory, "*.*") : [];
-        if (samples.Length == 0) Assert.Inconclusive($"[MfCapabilities][FindSamples] Path={directory}");
+        if (samples.Length == 0)
+        {
+            Assert.Inconclusive($"[MfCapabilities][FindSamples] Path={directory}");
+        }
         Array.Sort(samples, StringComparer.OrdinalIgnoreCase);
         var output = Directory.CreateDirectory(Path.Combine(root, "artifacts", "compatibility"));
         using var report = new StreamWriter(Path.Combine(output.FullName, "mf-capabilities.txt")) { AutoFlush = true };
@@ -34,9 +39,13 @@ public class MfCapabilityTests
                     Resolve(report, path, true);
                 }
                 foreach (var code in new[] { "RV30", "RV40", "FLV1", "S263", "H263", "U263", "I263", "GIF ", "GIF\0", "GIF8" })
+                {
                     ProbeFourCc(report, code, false);
+                }
                 foreach (var code in new[] { "COOK", "MP3 ", "MP3\0", ".mp3" })
+                {
                     ProbeFourCc(report, code, true);
+                }
                 ProbeDecoder(report, "MP3/WaveFormat", new Guid("00000055-0000-0010-8000-00aa00389b71"), true);
                 ProbeDecoder(report, "GIF/WicContainer", new Guid("1f8a5601-7d4d-4cbd-9c82-1bc8d4eeb9a5"), false);
                 RecordHandlers(report);
@@ -64,7 +73,10 @@ public class MfCapabilityTests
             {
                 var open = MFCreateFile(1, 0, 0, path, out stream);
                 report.WriteLine($"[MfCapabilities][CreateFile] Path={path} HResult=0x{open:X8}");
-                if (open < 0) return;
+                if (open < 0)
+                {
+                    return;
+                }
             }
             int kind = -1;
             int hr;
@@ -79,7 +91,10 @@ public class MfCapabilityTests
                         (resolver, url, mediaSource, 0, &kind, &result);
             }
             report.WriteLine($"[MfCapabilities][{action}] Path={path} HResult=0x{hr:X8} ObjectType={kind}");
-            if (hr < 0) return;
+            if (hr < 0)
+            {
+                return;
+            }
             var iid = new Guid("279a808d-aec7-40c8-9c6b-a6b492c78a66");
             Marshal.ThrowExceptionForHR(Marshal.QueryInterface(result, in iid, out source));
             // IMFMediaSource::Shutdown 必须先于源和输入流的 Release。
@@ -93,10 +108,22 @@ public class MfCapabilityTests
         }
         finally
         {
-            if (source != 0) Marshal.Release(source);
-            if (result != 0) Marshal.Release(result);
-            if (stream != 0) Marshal.Release(stream);
-            if (resolver != 0) Marshal.Release(resolver);
+            if (source != 0)
+            {
+                Marshal.Release(source);
+            }
+            if (result != 0)
+            {
+                Marshal.Release(result);
+            }
+            if (stream != 0)
+            {
+                Marshal.Release(stream);
+            }
+            if (resolver != 0)
+            {
+                Marshal.Release(resolver);
+            }
         }
     }
 
@@ -140,7 +167,10 @@ public class MfCapabilityTests
         {
             if (array != 0)
             {
-                for (uint i = 0; i < count; i++) Marshal.Release(((nint*)array)[i]);
+                for (uint i = 0; i < count; i++)
+                {
+                    Marshal.Release(((nint*)array)[i]);
+                }
                 Marshal.FreeCoTaskMem(array);
             }
         }
@@ -153,13 +183,21 @@ public class MfCapabilityTests
         {
             using var handlers = hive.OpenSubKey(path);
             report.WriteLine($"[MfCapabilities][ByteStreamHandlers] Path={hive.Name}\\{path} Count={handlers?.SubKeyCount ?? 0}");
-            if (handlers == null) continue;
+            if (handlers == null)
+            {
+                continue;
+            }
             foreach (var key in handlers.GetSubKeyNames())
             {
                 using var handler = handlers.OpenSubKey(key);
-                if (handler == null) continue;
+                if (handler == null)
+                {
+                    continue;
+                }
                 foreach (var id in handler.GetValueNames())
+                {
                     report.WriteLine($"[MfCapabilities][ByteStreamHandler] Type={key} Clsid={id} Name={handler.GetValue(id)}");
+                }
             }
         }
     }

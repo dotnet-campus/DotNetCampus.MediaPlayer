@@ -122,7 +122,12 @@ internal static partial class EmbeddedSubtitleReader
             AddTrack(name, language, codec, cues);
         }
 
-        // Empty edits delay playback; media_time trims the beginning of the media timeline.
+        /// <summary>
+        /// 根据 MP4 编辑列表（elst）计算字幕时间轴偏移量（以 Tick 为单位）。
+        /// </summary>
+        /// <remarks>
+        /// 空编辑段会延迟播放起点，而 <c>media_time</c> 会裁剪媒体时间轴开头。
+        /// </remarks>
         private long EditShift(Box edits, long movieScale, long scale)
         {
             if (edits == default || movieScale == 0)

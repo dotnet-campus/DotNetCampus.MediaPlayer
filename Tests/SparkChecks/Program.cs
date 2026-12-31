@@ -11,23 +11,37 @@ public class SparkDecoderTests
     private const string Neutral = "1111111111111111";
     private readonly SparkDecoder _decoder = new();
 
+    /// <summary>
+    /// 验证在缺少参考帧时，解码器拒绝解码预测帧。
+    /// </summary>
     [TestMethod]
     public void RejectsPredictedFrameWithoutReference() =>
         Assert.ThrowsExactly<InvalidDataException>(() => _decoder.Decode(Frame(1, "1")));
 
+    /// <summary>
+    /// 验证解码器拒绝任意长度被截断的关键帧。
+    /// </summary>
     [TestMethod]
     public void RejectsTruncatedKeyFrames()
     {
         var key = Frame(0, "10011" + Black + Neutral);
         for (int i = 0; i < key.Length; i++)
+        {
             Assert.ThrowsExactly<InvalidDataException>(() => _decoder.Decode(key[..i]), $"Length={i}");
+        }
     }
 
+    /// <summary>
+    /// 验证解码器拒绝越出块范围的系数编码。
+    /// </summary>
     [TestMethod]
     public void RejectsCoefficientOutsideBlock() =>
         Assert.ThrowsExactly<InvalidDataException>(() => _decoder.Decode(
             Frame(0, "1" + "00010" + "00010000" + "0000011" + "1" + "111111" + "00000001")));
 
+    /// <summary>
+    /// 验证可丢弃帧不会替换后续预测帧使用的参考帧。
+    /// </summary>
     [TestMethod]
     public void DisposableFrameDoesNotReplacePredictionReference()
     {
@@ -38,6 +52,9 @@ public class SparkDecoderTests
         Check(Frame(1, "01001111" + string.Concat(Enumerable.Repeat("01110", 4))), 1);
     }
 
+    /// <summary>
+    /// 验证解码器正确解析版本 1 的转义电平编码。
+    /// </summary>
     [TestMethod]
     [DataRow("010000000000001")]
     [DataRow("1100000000000000001")]

@@ -2,23 +2,23 @@
 
 [![构建与测试](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml/badge.svg)](https://github.com/dotnet-campus/DotNetCampus.MediaPlayer/actions/workflows/DotNetCampus.MediaPlayerBuild.yml)
 
-DotNetCampus.MediaPlayer 是面向 Windows 应用的 .NET 音视频播放库。可以直接使用独立于 UI 框架的 Media Foundation 播放会话，也可以在 WPF 中使用现成的播放器控件。统一控件支持 Media Foundation 和 FFmpeg 两种引擎。
+DotNetCampus.MediaPlayer 是一个面向 Windows 应用的 .NET 音视频播放库。你可以直接使用不依赖 UI 框架的 Media Foundation 播放会话，也可以在 WPF 中使用现成的播放器控件；统一播放器控件同时支持 Media Foundation 和 FFmpeg 两种播放引擎。
 
 ## 用法
 
-在面向 .NET 6 至 .NET 10 的 Windows 项目中，通过 NuGet 选择适合的包：
+在面向 .NET 6 至 .NET 10 的 Windows 项目中，按需通过 NuGet 安装对应的包：
 
 | 使用场景 | NuGet 包 |
 | --- | --- |
 | 自行管理窗口或 Direct3D 设备 | `DotNetCampus.MediaPlayer.MediaFoundation` |
-| 在 WPF 中使用系统播放器 | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
+| 在 WPF 中使用系统 Media Foundation | `DotNetCampus.MediaPlayer.MediaFoundation.Wpf` |
 | 在 WPF 中使用 FFmpeg | `DotNetCampus.MediaPlayer.WpfFFmpeg` |
-| 在 WPF 中使用统一的双引擎控件 | `DotNetCampus.MediaPlayer.Wpf` |
+| 在 WPF 中使用双引擎统一播放器控件 | `DotNetCampus.MediaPlayer.Wpf` |
 | 将双引擎播放器代码合并为一个程序集 | `DotNetCampus.MediaPlayer.AllInOneWpf` |
 
 ### 使用原生窗口
 
-安装 `DotNetCampus.MediaPlayer.MediaFoundation`。在具有消息循环的 STA 线程上，将窗口句柄 `hwnd` 和当前线程的同步上下文传给播放会话：
+安装 `DotNetCampus.MediaPlayer.MediaFoundation`。在带消息循环的 STA 线程上，将窗口句柄 `hwnd` 和当前线程的同步上下文传入 `MediaEngineSession`：
 
 ```csharp
 var session = new DotNetCampus.MediaPlayer.MediaFoundation.MediaEngineSession(
@@ -28,7 +28,7 @@ session.Opened += (_, _) => session.Play();
 session.Open(@"D:\视频\示例.mp4");
 ```
 
-在窗口尺寸变化时调用 `session.Resize(width, height)`，传入客户区的物理像素尺寸。每个会话打开一个媒体文件，在销毁窗口前于创建线程调用 `session.Dispose()`。
+窗口尺寸变化时调用 `session.Resize(width, height)`，传入客户区的物理像素尺寸。每个会话只用于打开一个媒体文件，销毁窗口前需要在创建该会话的线程上调用 `session.Dispose()`。
 
 ### 使用 WPF 控件
 
@@ -56,7 +56,7 @@ private void OnMediaFailed(object? sender, Exception error) => System.Diagnostic
 private void OnWindowClosed(object? sender, EventArgs e) => Player.Dispose();
 ```
 
-`Pause()` 保留播放位置，`Stop()` 回到起点，`Close()` 关闭当前媒体。默认优先使用 Media Foundation，无法播放本地媒体时可切换到 FFmpeg。使用 FFmpeg 时，请部署与进程架构一致的 FFmpeg 7.1 动态库，并在打开媒体前将 `FFmpeg.AutoGen.ffmpeg.RootPath` 指向动态库目录。
+控制播放时，`Pause()` 会保留当前播放位置，`Stop()` 会回到起点，`Close()` 会关闭当前媒体。自动模式下默认优先使用 Media Foundation，遇到系统无法播放的本地媒体时会自动回退到 FFmpeg。若需要使用 FFmpeg，请部署与进程架构一致的 FFmpeg 7.1 动态库，并在打开媒体前将 `FFmpeg.AutoGen.ffmpeg.RootPath` 指向动态库所在目录。
 
 ## 参与贡献
 

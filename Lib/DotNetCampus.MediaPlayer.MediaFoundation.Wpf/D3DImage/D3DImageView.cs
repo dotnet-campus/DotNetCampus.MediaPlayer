@@ -6,7 +6,12 @@ using System.Windows.Threading;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf;
 
-/// <summary>通过共享 Direct3D 纹理在 WPF 视觉树中呈现 MediaEngine 视频帧。</summary>
+/// <summary>
+/// 通过共享视频表面在 WPF 视觉树中呈现 MediaEngine 视频帧的 D3DImage 播放视图。
+/// </summary>
+/// <remarks>
+/// 本控件基于 Direct3D 9Ex 与 Direct3D 11 共享视频表面将 MediaEngine 帧提交至 <see cref="D3DImage"/>，并支持在设备丢失、承载窗口句柄变化或音频端点异常时执行设备丢失恢复与播放会话重建。
+/// </remarks>
 public sealed partial class D3DImageView : Image, IDisposable
 {
     private MediaEngineSession? _session;
@@ -23,7 +28,9 @@ public sealed partial class D3DImageView : Image, IDisposable
 
     private MediaEngineSession Session => _session ?? throw new InvalidOperationException(nameof(Open));
 
-    /// <summary>创建共享纹理播放视图。</summary>
+    /// <summary>
+    /// 初始化 <see cref="D3DImageView"/> 类的新实例。
+    /// </summary>
     public D3DImageView()
     {
         Source = _image;
@@ -32,21 +39,51 @@ public sealed partial class D3DImageView : Image, IDisposable
         Unloaded += OnUnloaded;
     }
 
-    /// <summary>视频呈现纹理的尺寸模式，默认使用视频原始尺寸。</summary>
+    /// <summary>
+    /// 获取或设置共享视频表面的视频缩放模式。
+    /// </summary>
+    /// <value>
+    /// 默认值为 <see cref="VideoScalingMode.NativeSize"/>。
+    /// </value>
     public VideoScalingMode ScalingMode { get; set; } = VideoScalingMode.NativeSize;
 
-    /// <summary>当前媒体是否具有有效的视频尺寸。</summary>
+    /// <summary>
+    /// 获取一个值，指示当前媒体是否具有有效的视频尺寸。
+    /// </summary>
     public bool HasVideo => _videoSize is (> 0, > 0);
 
+    /// <summary>
+    /// 当播放会话成功打开媒体并准备就绪时发生。
+    /// </summary>
     public event EventHandler? Opened;
+
+    /// <summary>
+    /// 当当前媒体播放到末尾并自然结束时发生。
+    /// </summary>
     public event EventHandler? Ended;
+
+    /// <summary>
+    /// 当播放会话或设备丢失恢复发生不可恢复的播放失败时发生。
+    /// </summary>
     public event EventHandler<Exception>? Failed;
+
+    /// <summary>
+    /// 当发生非致命的局部故障警告（例如音频端点重试、事件处理器异常或设备丢失恢复过程中的清理异常）时发生。
+    /// </summary>
     public event EventHandler<Exception>? Warning;
 
-    /// <summary>每次打开后，首帧成功提交给 WPF 时触发一次。</summary>
+    /// <summary>
+    /// 每次打开媒体后，当首帧呈现成功提交给 WPF 时触发一次。
+    /// </summary>
     public event EventHandler? FirstFramePresented;
 
-    /// <summary>在 Loaded 后打开媒体源，每次创建新会话。</summary>
+    /// <summary>
+    /// 打开指定的媒体源并创建新的播放会话。
+    /// </summary>
+    /// <param name="source">要打开的媒体路径或 URI。</param>
+    /// <remarks>
+    /// 必须在 UI 线程且控件已触发 <see cref="FrameworkElement.Loaded"/> 并关联有效窗口句柄后调用。每次调用都会关闭先前会话并创建新的播放会话。
+    /// </remarks>
     public void Open(string source)
     {
         VerifyAccess();
@@ -112,27 +149,40 @@ public sealed partial class D3DImageView : Image, IDisposable
         _session.Failed += OnFailed;
     }
 
-    /// <summary>开始或继续播放。</summary>
+    /// <summary>
+    /// 开始或继续播放当前媒体。
+    /// </summary>
     public void Play()
     {
         Session.Play();
         _playing = true;
     }
 
-    /// <summary>暂停播放。</summary>
+    /// <summary>
+    /// 暂停播放当前媒体。
+    /// </summary>
     public void Pause()
     {
         Session.Pause();
         _playing = false;
     }
 
-    /// <summary>跳转到指定时间。</summary>
+    /// <summary>
+    /// 将当前播放位置跳转到指定时间。
+    /// </summary>
+    /// <param name="position">目标播放位置。</param>
     public void Seek(TimeSpan position)
     {
         Session.Seek(position);
         _position = position;
     }
 
+    /// <summary>
+    /// 获取当前播放位置。
+    /// </summary>
+    /// <remarks>
+    /// 在设备丢失恢复期间且新播放会话尚未打开完成前，返回恢复前缓存的播放位置。
+    /// </remarks>
     public TimeSpan Position
     {
         get
@@ -146,20 +196,32 @@ public sealed partial class D3DImageView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 获取当前媒体的总时长；若时长未知或不可用，则返回 <see langword="null"/>。
+    /// </summary>
     public TimeSpan? Duration => Session.Duration;
 
+    /// <summary>
+    /// 获取或设置音量，范围为 0.0 到 1.0。
+    /// </summary>
     public double Volume
     {
         get => Session.Volume;
         set => _volume = Session.Volume = value;
     }
 
+    /// <summary>
+    /// 获取或设置一个值，指示当前是否静音。
+    /// </summary>
     public bool IsMuted
     {
         get => Session.IsMuted;
         set => _muted = Session.IsMuted = value;
     }
 
+    /// <summary>
+    /// 获取或设置播放倍速。
+    /// </summary>
     public double PlaybackRate
     {
         get => Session.PlaybackRate;
@@ -246,7 +308,9 @@ public sealed partial class D3DImageView : Image, IDisposable
         Ended?.Invoke(this, e);
     }
 
-    /// <summary>停止拉帧，解绑图像并释放会话和设备。</summary>
+    /// <summary>
+    /// 停止拉帧，解绑 <see cref="D3DImage"/> 后备缓冲区，并释放当前播放会话和共享视频表面。
+    /// </summary>
     public void Close()
     {
         VerifyAccess();
@@ -317,7 +381,9 @@ public sealed partial class D3DImageView : Image, IDisposable
         }
     }
 
-    /// <summary>永久释放视图持有的播放资源。</summary>
+    /// <summary>
+    /// 永久释放本视图持有的全部播放资源并取消事件订阅。
+    /// </summary>
     public void Dispose()
     {
         VerifyAccess();

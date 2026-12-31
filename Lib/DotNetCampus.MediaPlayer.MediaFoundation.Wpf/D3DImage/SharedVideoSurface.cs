@@ -5,9 +5,11 @@ using System.Runtime.InteropServices;
 namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf;
 
 /// <summary>
-/// Owns the devices and both views of a shared render target. All exposed pointers are borrowed.
-/// Stop frame transfers and detach D3DImage before resizing or disposing on the creating thread.
+/// 拥有用于 WPF D3DImage 呈现的 Direct3D 9Ex 与 Direct3D 11 设备及共享视频表面视图。
 /// </summary>
+/// <remarks>
+/// 通过属性暴露的原生指针均为借用引用。在创建线程上调整尺寸或释放本实例前，必须先停止帧传输并将共享表面从 <see cref="System.Windows.Interop.D3DImage"/> 解绑。
+/// </remarks>
 internal sealed unsafe class SharedVideoSurface : IDisposable
 {
     private const uint D3dFormatA8R8G8B8 = 21;
@@ -138,7 +140,7 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
                 queryInterface(device, &multithreadId, &multithread), "ID3D11Device.QueryInterface(ID3D10Multithread)"
             );
             var setMultithreadProtected = (delegate* unmanaged[Stdcall]<nint, int, int>)VTable(multithread)[5];
-            _ = setMultithreadProtected(multithread, 1); // Returns the previous state, not an HRESULT.
+            _ = setMultithreadProtected(multithread, 1); // 返回先前的多线程保护状态，而非 HRESULT。
         }
         finally
         {
@@ -166,7 +168,7 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
         nint texture9 = 0, surface = 0, texture11 = 0;
         try
         {
-            // The legacy shared handle belongs to the resource; it must not be closed with CloseHandle.
+            // 传统共享句柄归属底层纹理资源，不能使用 CloseHandle 关闭。
             nint sharedHandle = 0;
             var createTexture =
                 (delegate* unmanaged[Stdcall]<nint, uint, uint, uint, uint, uint, uint, nint*, nint*, int>)VTable
@@ -228,7 +230,9 @@ internal sealed unsafe class SharedVideoSurface : IDisposable
         flush(_context);
     }
 
-    /// <summary>Releases the shared target and devices after all borrowers have detached.</summary>
+    /// <summary>
+    /// 在所有借用方完成解绑后，释放共享视频表面及底层 Direct3D 设备。
+    /// </summary>
     public void Dispose()
     {
         Release(ref _texture11);

@@ -4,7 +4,9 @@ using System.Runtime.InteropServices;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation;
 
-/// <summary>按时间维度读取 GDI+ 合成的 GIF 帧。</summary>
+/// <summary>
+/// 按时间维度读取由 GDI+ 合成的动画 GIF 帧。
+/// </summary>
 internal sealed class AnimatedGifReader : IDisposable
 {
     private const string GdiPlus = "gdiplus.dll";
@@ -121,7 +123,7 @@ internal sealed class AnimatedGifReader : IDisposable
             buffer.Free();
         }
 
-        // GIF 延迟的单位为百分之一秒。
+        // GIF 帧延迟单位为百分之一秒（10 毫秒）；值为 0 时按 100 毫秒处理。
         var delay = index < _delays.Length ? (uint)_delays[index] : 0;
         return TimeSpan.FromMilliseconds(delay == 0 ? 100 : delay * 10L);
     }
@@ -164,7 +166,9 @@ internal sealed class AnimatedGifReader : IDisposable
         }
     }
 
-    /// <summary>先释放源图像，再结束本次 GDI+ 会话。</summary>
+    /// <summary>
+    /// 释放源图像资源并结束本次 GDI+ 会话。
+    /// </summary>
     public void Dispose()
     {
         if (_image != 0)

@@ -20,15 +20,23 @@ public class DamagedMediaTests
         internal bool Played => Started && !Failed && !Timeout && !Error;
     }
 
-    /// <summary>逐项实播受损副本，并在同一控件上验证正常媒体能恢复播放。</summary>
+    /// <summary>
+    /// 逐项实播受损副本，并在同一统一播放器控件（<see cref="MediaPlayerControl"/>）上验证正常媒体能恢复播放。
+    /// </summary>
     [TestMethod]
     public async Task AutomaticPlaybackRecoversAsync()
     {
         var root = ProjectRoot();
         var assets = Path.Combine(root, "Assets/Video/Video1");
-        if (!Directory.Exists(assets)) Assert.Inconclusive($"Missing: {assets}");
+        if (!Directory.Exists(assets))
+        {
+            Assert.Inconclusive($"Missing: {assets}");
+        }
         var files = Directory.GetFiles(assets).Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (files.Length == 0) Assert.Inconclusive($"Empty: {assets}");
+        if (files.Length == 0)
+        {
+            Assert.Inconclusive($"Empty: {assets}");
+        }
         global::FFmpeg.AutoGen.ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
         var directory = Directory.CreateDirectory(Path.Combine(root, "artifacts/compatibility"));
         await using var report = new StreamWriter(Path.Combine(directory.FullName, "damaged.txt")) { AutoFlush = true };
@@ -44,7 +52,9 @@ public class DamagedMediaTests
                 var name = $"{damage} {Path.GetFileName(file)}";
                 var extension = invalid ? ".mp4" : Path.GetExtension(file);
                 if (damage == Damage.WrongExtension)
+                {
                     extension = extension.Equals(".avi", StringComparison.OrdinalIgnoreCase) ? ".mp4" : ".avi";
+                }
                 var copy = Path.Combine(directory.FullName, $"{Guid.NewGuid():N}{extension}");
                 var log = new ConcurrentQueue<string>();
                 var sample = new Observation();
@@ -76,14 +86,23 @@ public class DamagedMediaTests
                     }
                 }
                 rows.Add(sample);
-                if (recovery.Played) recovered++;
+                if (recovery.Played)
+                {
+                    recovered++;
+                }
                 var handled = invalid ? sample.Failed && !sample.Started : sample.Failed || sample.Played || sample.Ended;
                 var passed = handled && !sample.Timeout && !sample.Error && recovery.Played;
-                foreach (var line in log) await report.WriteLineAsync(line);
+                foreach (var line in log)
+                {
+                    await report.WriteLineAsync(line);
+                }
                 var result = $"[DamagedMediaTests][Result] {name} Played={sample.Played} Recovered={recovery.Played} Passed={passed}";
                 Trace.WriteLine(result);
                 await report.WriteLineAsync(result);
-                if (!passed) failures.Add(name);
+                if (!passed)
+                {
+                    failures.Add(name);
+                }
             }
             var past = damage == Damage.Middle ? rows.Count(r => r.PastEstimate).ToString() : "-";
             summary.Add($"{damage} {rows.Count} {rows.Count(r => r.Started)} {rows.Count(r => !r.Started)} " +
@@ -91,7 +110,10 @@ public class DamagedMediaTests
                 $"{rows.Count(r => r.Timeout)} {recovered} {rows.Count(r => r.Error)}");
         }
         await report.WriteLineAsync("[DamagedMediaTests][Summary] PastEstimate: position advanced another 500 ms beyond duration * damaged end byte / length (estimate only). ");
-        foreach (var line in summary) await report.WriteLineAsync(line);
+        foreach (var line in summary)
+        {
+            await report.WriteLineAsync(line);
+        }
         Assert.AreEqual(0, failures.Count, string.Join(", ", failures));
     }
 
@@ -101,7 +123,10 @@ public class DamagedMediaTests
     private static double? CreateSample(string source, string copy, Damage damage, ConcurrentQueue<string> log)
     {
         using var output = new FileStream(copy, FileMode.CreateNew, FileAccess.Write);
-        if (damage == Damage.Empty) return null;
+        if (damage == Damage.Empty)
+        {
+            return null;
+        }
         if (damage == Damage.Garbage)
         {
             var bytes = new byte[8192];
@@ -112,15 +137,24 @@ public class DamagedMediaTests
 
         using var input = File.OpenRead(source);
         input.CopyTo(output);
-        if (damage == Damage.Truncated) output.SetLength(input.Length * 3 / 4);
-        if (damage is not (Damage.Middle or Damage.Header)) return null;
+        if (damage == Damage.Truncated)
+        {
+            output.SetLength(input.Length * 3 / 4);
+        }
+        if (damage is not (Damage.Middle or Damage.Header))
+        {
+            return null;
+        }
 
         var offset = damage == Damage.Middle ? Math.Min(65536, input.Length / 8) : 0;
         var length = (int)Math.Clamp(input.Length / 64, 1, 4096);
         var bytesToDamage = new byte[length];
         input.Position = output.Position = offset;
         input.ReadExactly(bytesToDamage);
-        for (var i = 0; i < length; i++) bytesToDamage[i] ^= 0xff;
+        for (var i = 0; i < length; i++)
+        {
+            bytesToDamage[i] ^= 0xff;
+        }
         output.Write(bytesToDamage);
         log.Enqueue($"[DamagedMediaTests][Corrupt] Offset={offset} Length={length} Size={input.Length}");
         return damage == Damage.Middle ? (double)output.Position / input.Length : null;
@@ -165,7 +199,10 @@ public class DamagedMediaTests
                     finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Send); }
                 });
                 Dispatcher.Run();
-                if (dispatcherError) sample = sample with { Error = true };
+                if (dispatcherError)
+                {
+                    sample = sample with { Error = true };
+                }
                 completion.TrySetResult((sample, recovery));
             }
             catch (Exception error) { completion.TrySetException(error); }
@@ -193,7 +230,9 @@ public class DamagedMediaTests
             log.Enqueue($"[DamagedMediaTests][Fallback] {stage} {error}");
             beyond = null;
             if (player.Children[0] is FFmpegView view)
+            {
                 view.FirstFramePresented += (_, _) => frame = true;
+            }
         }
         void OnWarning(object? sender, Exception error) => log.Enqueue($"[DamagedMediaTests][Warning] {stage} {error}");
 
@@ -204,7 +243,10 @@ public class DamagedMediaTests
         try
         {
             player.Open(path);
-            if (!failed) player.Play();
+            if (!failed)
+            {
+                player.Play();
+            }
             var limit = TimeSpan.FromSeconds(15);
             while (!failed && !ended && watch.Elapsed < limit)
             {
@@ -215,10 +257,16 @@ public class DamagedMediaTests
                 if (fraction.HasValue && player.Duration is { } duration && duration > TimeSpan.Zero)
                 {
                     estimate = duration * fraction.Value;
-                    if (position > estimate) beyond ??= position;
+                    if (position > estimate)
+                    {
+                        beyond ??= position;
+                    }
                     past = position - beyond >= TimeSpan.FromMilliseconds(500);
                 }
-                if (position.TotalSeconds >= (recovery ? 0.5 : 2) && (estimate == null || past)) break;
+                if (position.TotalSeconds >= (recovery ? 0.5 : 2) && (estimate == null || past))
+                {
+                    break;
+                }
             }
             var result = new Observation(frame || advanced, failed, ended, past, watch.Elapsed >= limit);
             log.Enqueue($"[DamagedMediaTests][{stage}] Engine={player.ActiveEngine} Frame={frame} Position={position} Estimate={estimate} {result}");

@@ -16,14 +16,19 @@ public class VideoMatrixTests
 {
     private enum Backend { D3DImageView, MediaEngineHwnd, MfPlayHwnd }
 
-    /// <summary>逐个记录 Video1 样本在三种呈现路径下的实播结果。</summary>
+    /// <summary>
+    /// 逐个记录 Video1 样本在 D3DImage 播放视图（<see cref="D3DImageView"/>）以及 MediaEngine、MFPlay 两种 HWND 播放视图（<see cref="HwndView"/>）路径下的实播结果。
+    /// </summary>
     [TestMethod]
     public void RecordVideoCompatibility()
     {
         var root = GetRoot();
         var directory = Path.Combine(root, "Assets", "Video", "Video1");
         var samples = Directory.Exists(directory) ? Directory.GetFiles(directory) : Array.Empty<string>();
-        if (samples.Length == 0) Assert.Inconclusive($"Directory={directory}");
+        if (samples.Length == 0)
+        {
+            Assert.Inconclusive($"Directory={directory}");
+        }
         Array.Sort(samples, StringComparer.OrdinalIgnoreCase);
         var output = Directory.CreateDirectory(Path.Combine(root, "artifacts", "compatibility"));
         using var report = new StreamWriter(Path.Combine(output.FullName, "mf.txt")) { AutoFlush = true };
@@ -50,9 +55,18 @@ public class VideoMatrixTests
                     }
                     var result = $"{name} {probe.Result}";
                     report.WriteLine($"[VideoMatrix][Result] {result}");
-                    if (probe.Playable) continue;
-                    if (probe.UnsupportedAtOpen && IsRealMedia(path)) excluded.Add(name);
-                    else failures.Add(result);
+                    if (probe.Playable)
+                    {
+                        continue;
+                    }
+                    if (probe.UnsupportedAtOpen && IsRealMedia(path))
+                    {
+                        excluded.Add(name);
+                    }
+                    else
+                    {
+                        failures.Add(result);
+                    }
                 }
                 catch (Exception error)
                 {
@@ -62,9 +76,13 @@ public class VideoMatrixTests
             }
         }
         foreach (var name in excluded)
+        {
             report.WriteLine($"[VideoMatrix][Excluded] {name} Signature=.RMF HResult=0xC00D36C4");
+        }
         if (failures.Count != 0)
+        {
             Assert.Fail(string.Join(Environment.NewLine, failures));
+        }
     }
 
     private static bool IsRealMedia(string path)
@@ -139,7 +157,9 @@ public class VideoMatrixTests
             var height = image.PixelHeight;
             var visual = new DrawingVisual();
             using (var context = visual.RenderOpen())
+            {
                 context.DrawImage(image, new Rect(0, 0, width, height));
+            }
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
             var pixels = new int[width * height];
@@ -175,8 +195,14 @@ public class VideoMatrixTests
 
             void Stop(string status, Exception? error = null)
             {
-                if (error is not null) Record(status, error);
-                if (!frame.Continue && (error is null || _status != "Playable")) return;
+                if (error is not null)
+                {
+                    Record(status, error);
+                }
+                if (!frame.Continue && (error is null || _status != "Playable"))
+                {
+                    return;
+                }
                 _stageAtStop = Stage;
                 _status = status;
                 frame.Continue = false;
@@ -187,10 +213,19 @@ public class VideoMatrixTests
                 Stage = "Open";
                 try
                 {
-                    if (image is not null) image.Open(path);
-                    else host!.Open(path);
+                    if (image is not null)
+                    {
+                        image.Open(path);
+                    }
+                    else
+                    {
+                        host!.Open(path);
+                    }
                 }
-                catch (Exception error) { Stop("Exception", error); }
+                catch (Exception error)
+                {
+                    Stop("Exception", error);
+                }
             }
 
             void Opened(object? sender, EventArgs args)
@@ -198,8 +233,14 @@ public class VideoMatrixTests
                 Stage = "Play";
                 _initial = Position();
                 _hasVideo = image?.HasVideo;
-                if (image is not null) image.Play();
-                else host!.Play();
+                if (image is not null)
+                {
+                    image.Play();
+                }
+                else
+                {
+                    host!.Play();
+                }
                 Stage = "Playback";
             }
 
@@ -210,9 +251,15 @@ public class VideoMatrixTests
                     Stop(_hasVideo == false ? "NoVideoTimeout" : "Timeout");
                     return;
                 }
-                if (!_initial.HasValue) return;
+                if (!_initial.HasValue)
+                {
+                    return;
+                }
                 _hasVideo = image?.HasVideo;
-                if (_hasVideo == false) return;
+                if (_hasVideo == false)
+                {
+                    return;
+                }
                 _position = Position();
                 _duration ??= image is null ? host!.Duration : image.Duration;
                 if (_target is null)
@@ -220,10 +267,16 @@ public class VideoMatrixTests
                     _played = _position - _initial;
                     if (image is not null && first is null)
                     {
-                        if (!_firstFrameMs.HasValue || !CanCapture()) return;
+                        if (!_firstFrameMs.HasValue || !CanCapture())
+                        {
+                            return;
+                        }
                         first = Capture(surface!, "First", out _firstUniform);
                     }
-                    if (_played < TimeSpan.FromSeconds(1)) return;
+                    if (_played < TimeSpan.FromSeconds(1))
+                    {
+                        return;
+                    }
                     if (_duration is not { Ticks: > 0 } duration)
                     {
                         Stop("NoDuration");
@@ -233,25 +286,43 @@ public class VideoMatrixTests
                     _target = duration / 2;
                     beforeSeek = _position.Value;
                     seekStart = _clock.Elapsed;
-                    if (image is not null) image.Seek(_target.Value);
-                    else host!.Seek(_target.Value);
+                    if (image is not null)
+                    {
+                        image.Seek(_target.Value);
+                    }
+                    else
+                    {
+                        host!.Seek(_target.Value);
+                    }
                     return;
                 }
                 var elapsed = _clock.Elapsed - seekStart;
                 if (!reached)
                 {
-                    if (_position < _target || _position > _target + TimeSpan.FromSeconds(1)) return;
+                    if (_position < _target || _position > _target + TimeSpan.FromSeconds(1))
+                    {
+                        return;
+                    }
                     if ((_target.Value - beforeSeek).Duration() > TimeSpan.FromSeconds(1) &&
-                        (_position.Value - beforeSeek - elapsed).Duration() < TimeSpan.FromMilliseconds(250)) return;
+                        (_position.Value - beforeSeek - elapsed).Duration() < TimeSpan.FromMilliseconds(250))
+                    {
+                        return;
+                    }
                     // 位置达标和新纹理提交是两个异步事件，分别确认。
                     reached = true;
                     updated = false;
                     return;
                 }
-                if (elapsed.TotalMilliseconds < 250 || _position < _target) return;
+                if (elapsed.TotalMilliseconds < 250 || _position < _target)
+                {
+                    return;
+                }
                 if (image is not null)
                 {
-                    if (!CanCapture()) return;
+                    if (!CanCapture())
+                    {
+                        return;
+                    }
                     var middle = Capture(surface!, "Middle", out _middleUniform);
                     _changed = !middle.AsSpan().SequenceEqual(first);
                 }
@@ -286,7 +357,10 @@ public class VideoMatrixTests
                     {
                         _firstFrameMs = _clock.ElapsedMilliseconds;
                         _hasVideo = image.HasVideo;
-                        if (!image.HasVideo) Stop("NoVideo");
+                        if (!image.HasVideo)
+                        {
+                            Stop("NoVideo");
+                        }
                     };
                 }
                 else
@@ -309,7 +383,10 @@ public class VideoMatrixTests
                 _stageAtStop ??= Stage;
                 Stage = "Close";
                 timer.Stop();
-                if (surface is not null) surface.Changed -= OnUpdated;
+                if (surface is not null)
+                {
+                    surface.Changed -= OnUpdated;
+                }
                 window.Close();
                 Stage = "Dispose";
             }

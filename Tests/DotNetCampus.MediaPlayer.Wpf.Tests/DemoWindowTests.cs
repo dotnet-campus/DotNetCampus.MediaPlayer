@@ -12,7 +12,9 @@ namespace DotNetCampus.MediaPlayer.Wpf.Tests;
 [TestClass, DoNotParallelize]
 public class DemoWindowTests
 {
-    /// <summary>验证各 Demo 首次加载空窗口，并保存截图供人工检查。</summary>
+    /// <summary>
+    /// 验证各 Demo 首次加载空窗口，并保存截图供人工检查。
+    /// </summary>
     [TestMethod]
     [DataRow("FFmpegDemo")]
     [DataRow("MediaFoundationDemo")]
@@ -22,7 +24,9 @@ public class DemoWindowTests
         var artifacts = Path.GetFullPath("../../..", AppContext.BaseDirectory);
         var exe = Path.Combine(artifacts, "bin", demo, "release", demo + ".exe");
         if (!Environment.UserInteractive || !File.Exists(Path.Combine(artifacts, "..", "DotNetCampus.MediaPlayer.slnx")) || !File.Exists(exe))
+        {
             Assert.Inconclusive($"需要交互式桌面和 Release 程序：{exe}");
+        }
 
         using var process = Process.Start(new ProcessStartInfo(exe)
         {
@@ -44,7 +48,9 @@ public class DemoWindowTests
             await Task.Delay(1000);
             process.Refresh();
             if (process.HasExited)
+            {
                 Assert.Fail($"{demo} 提前退出 ({process.ExitCode})：{await errors}");
+            }
 
             var window = process.MainWindowHandle;
             Assert.AreNotEqual(nint.Zero, window, $"{demo} 未显示主窗口");
@@ -57,7 +63,9 @@ public class DemoWindowTests
             {
                 process.CloseMainWindow();
                 if (!process.WaitForExit(5000))
+                {
                     process.Kill();
+                }
                 await process.WaitForExitAsync();
             }
         }
@@ -66,7 +74,9 @@ public class DemoWindowTests
     private static void SaveWindow(nint window, string path)
     {
         if (!GetWindowRect(window, out var rect))
+        {
             throw new Win32Exception();
+        }
 
         var screen = GetDC(0);
         var dc = CreateCompatibleDC(screen);

@@ -10,7 +10,9 @@ namespace PlaybackTests;
 [TestClass]
 public class MediaPlayerControlPlaybackTests
 {
-    /// <summary>验证本地视频开始播放后实际播放位置推进。</summary>
+    /// <summary>
+    /// 验证统一播放器控件（<see cref="MediaPlayerControl"/>）在各播放引擎模式下播放本地视频时，播放位置能正常推进。
+    /// </summary>
     [TestMethod]
     [DataRow(PlaybackEngine.Automatic, false)]
     [DataRow(PlaybackEngine.Automatic, true)]
@@ -85,7 +87,9 @@ public class MediaPlayerControlPlaybackTests
                     {
                         position = player.Position;
                         if (position > initial)
+                        {
                             frame.Continue = false;
+                        }
                     };
 
                     stage = "Show";
@@ -121,11 +125,18 @@ public class MediaPlayerControlPlaybackTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         if (!thread.Join(TimeSpan.FromSeconds(35)))
+        {
             Assert.Fail($"Path={path}; Stage={Volatile.Read(ref stage)}; ThreadTimeout=35s");
+        }
 
         if (failure is not null || !(position > initial))
+        {
             Assert.Fail($"Path={path}; Stage={stage}; Initial={initial}; Position={position}; Exception={failure}");
-        if (engine != PlaybackEngine.Automatic) Assert.AreEqual(engine, activeEngine);
+        }
+        if (engine != PlaybackEngine.Automatic)
+        {
+            Assert.AreEqual(engine, activeEngine);
+        }
     }
 
     private static string? FindVideo()

@@ -15,7 +15,9 @@ public class FrameComparisonTests
     private static string Root([CallerFilePath] string file = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "../.."));
 
-    /// <summary>对照清单中的 FLV1 和 GIF 样本，参考帧仅在内存中使用。</summary>
+    /// <summary>
+    /// 使用 FFmpeg 解码对照清单中的 FLV1 和 GIF 样本，并与已采集的截图比对，参考帧仅在内存中使用。
+    /// </summary>
     [TestMethod]
     [DataRow("8.flv")]
     [DataRow("12.swf")]
@@ -27,7 +29,9 @@ public class FrameComparisonTests
         var firstPath = Path.Combine(directory, name + ".First.png");
         var middlePath = Path.Combine(directory, name + ".Middle.png");
         if (!File.Exists(path) || !File.Exists(firstPath) || !File.Exists(middlePath))
+        {
             Assert.Inconclusive($"缺少对照视频或截图：{path}、{firstPath}、{middlePath}");
+        }
         try
         {
             ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
@@ -84,10 +88,16 @@ public class FrameComparisonTests
                         swapped += Math.Abs(value - row[x * 4 + 2 - c]);
                         flipped += Math.Abs(value - reverse[x * 4 + c]);
                     }
-                    if (peak > 32) large++;
+                    if (peak > 32)
+                    {
+                        large++;
+                    }
                 }
             }
-            if (sum >= _best) return;
+            if (sum >= _best)
+            {
+                return;
+            }
             _best = sum;
             var pixels = frame->width * frame->height;
             var channels = pixels * 3.0;
@@ -105,14 +115,20 @@ public class FrameComparisonTests
         var bgra = ffmpeg.av_frame_alloc();
         try
         {
-            if (packet == null || frame == null || bgra == null) throw new OutOfMemoryException();
+            if (packet == null || frame == null || bgra == null)
+            {
+                throw new OutOfMemoryException();
+            }
             Check(ffmpeg.avformat_open_input(&format, path, null, null));
             Check(ffmpeg.avformat_find_stream_info(format, null));
             AVCodec* codec = null;
             var video = ffmpeg.av_find_best_stream(format, AVMediaType.AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
             Check(video);
             decoder = ffmpeg.avcodec_alloc_context3(codec);
-            if (decoder == null) throw new OutOfMemoryException();
+            if (decoder == null)
+            {
+                throw new OutOfMemoryException();
+            }
             Check(ffmpeg.avcodec_parameters_to_context(decoder, format->streams[video]->codecpar));
             Check(ffmpeg.avcodec_open2(decoder, codec, null));
             var count = 0;
@@ -120,14 +136,20 @@ public class FrameComparisonTests
             {
                 var read = ffmpeg.av_read_frame(format, packet);
                 var eof = read == ffmpeg.AVERROR_EOF;
-                if (!eof) Check(read);
+                if (!eof)
+                {
+                    Check(read);
+                }
                 if (eof || packet->stream_index == video)
                 {
                     Check(ffmpeg.avcodec_send_packet(decoder, eof ? null : packet));
                     while (true)
                     {
                         var result = ffmpeg.avcodec_receive_frame(decoder, frame);
-                        if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN) || result == ffmpeg.AVERROR_EOF) break;
+                        if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN) || result == ffmpeg.AVERROR_EOF)
+                        {
+                            break;
+                        }
                         Check(result);
                         if (scaler == null)
                         {
@@ -137,16 +159,25 @@ public class FrameComparisonTests
                             Check(ffmpeg.av_frame_get_buffer(bgra, 0));
                             scaler = ffmpeg.sws_getContext(frame->width, frame->height, (AVPixelFormat)frame->format,
                                 bgra->width, bgra->height, AVPixelFormat.AV_PIX_FMT_BGRA, ffmpeg.SWS_BILINEAR, null, null, null);
-                            if (scaler == null) throw new InvalidOperationException(nameof(ffmpeg.sws_getContext));
+                            if (scaler == null)
+                            {
+                                throw new InvalidOperationException(nameof(ffmpeg.sws_getContext));
+                            }
                         }
                         Check(ffmpeg.sws_scale_frame(scaler, bgra, frame));
                         bgra->pts = frame->pts;
-                        foreach (var capture in captures) capture.Compare(bgra, count);
+                        foreach (var capture in captures)
+                        {
+                            capture.Compare(bgra, count);
+                        }
                         count++;
                     }
                 }
                 ffmpeg.av_packet_unref(packet);
-                if (eof) return count;
+                if (eof)
+                {
+                    return count;
+                }
             }
         }
         finally
@@ -162,7 +193,10 @@ public class FrameComparisonTests
 
     private static unsafe void Check(int result, [CallerArgumentExpression(nameof(result))] string? operation = null)
     {
-        if (result >= 0) return;
+        if (result >= 0)
+        {
+            return;
+        }
         byte* buffer = stackalloc byte[1024];
         ffmpeg.av_strerror(result, buffer, 1024);
         throw new InvalidDataException($"{operation}: {result} | {Marshal.PtrToStringUTF8((nint)buffer)}");

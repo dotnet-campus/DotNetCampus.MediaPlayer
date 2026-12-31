@@ -24,7 +24,12 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation;
 // SOFTWARE.
 internal static class SparkCodes
 {
-    // Four chroma patterns per macroblock type. Stuffing is the final entry.
+    /// <summary>
+    /// 帧内宏块类型与色度编码模式（CBP）变长码表。
+    /// </summary>
+    /// <remarks>
+    /// 每种宏块类型对应 4 种色度模式，末项为宏块填充（Stuffing）码字。
+    /// </remarks>
     internal static readonly int[] Intra = Build("1 001 010 011 0001 000001 000010 000011 000000001");
 
     internal static readonly int[] Predicted = Build
@@ -50,7 +55,7 @@ internal static class SparkCodes
 
     private static int[] BuildCoefficients()
     {
-        // Group by LAST, then RUN. Within each group LEVEL starts at 1.
+        // 按 LAST 分组，组内按 RUN 排序；每个 RUN 内的 LEVEL 从 1 开始递增。
         int[] table = new int[8192];
         AddRuns
         (
@@ -105,7 +110,12 @@ internal static class SparkCodes
         return table;
     }
 
-    // Leading sentinel bit preserves zero prefixes. Positive = branch, negative = leaf.
+    /// <summary>
+    /// 向基于隐式二叉树的前缀码表中插入码字。
+    /// </summary>
+    /// <remarks>
+    /// 节点编号以哨兵位 1 起始以保留前导零；正值表示分支节点，负值表示叶节点（按位取反后为符号值）。
+    /// </remarks>
     private static void Insert(int[] table, string word, int value)
     {
         int node = 1;

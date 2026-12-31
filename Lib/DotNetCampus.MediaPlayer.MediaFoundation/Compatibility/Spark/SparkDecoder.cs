@@ -13,7 +13,12 @@ internal sealed class SparkDecoder
 
     private readonly record struct Vector(int X, int Y);
 
-    // SWF H263VIDEOPACKET, starting at PictureStartCode (no FLV video tag byte).
+    /// <summary>
+    /// 解码单个 Sorenson Spark（FLV1 / H.263）视频帧负载。
+    /// </summary>
+    /// <remarks>
+    /// 输入为 SWF <c>H263VIDEOPACKET</c> 格式，从 <c>PictureStartCode</c> 开始，不包含 FLV 视频标签首字节。
+    /// </remarks>
     internal bool Decode(ReadOnlySpan<byte> packet)
     {
         var bits = new SparkBits(packet);
@@ -41,7 +46,8 @@ internal sealed class SparkDecoder
             _ => throw new InvalidDataException("FLV1 图像尺寸码无效。")
         };
         int type = bits.Read(2);
-        bits.Read(1); // Deblocking is an optional display post-process, not part of prediction.
+        // 去块滤波（Deblocking）属于可选显示后处理，不参与帧间预测。
+        bits.Read(1);
         int quant = bits.Read(5);
         if (type == 3 || quant == 0)
         {
@@ -130,7 +136,7 @@ internal sealed class SparkDecoder
             }
         }
 
-        // Publish only after every block succeeded. Disposable P pictures never replace the reference.
+        // 仅在所有宏块解码成功后发布帧；可丢弃的 P 帧（Disposable P）不替换参考帧。
         if (Pixels.Length != width * height * 4)
         {
             Pixels = new byte[width * height * 4];
@@ -188,7 +194,9 @@ internal sealed class SparkDecoder
         return ((prediction + delta + 32) & 63) - 32;
     }
 
-    // H.263 Figure F.2: sixteenth-pel sum to chroma half-pels.
+    /// <summary>
+    /// 按 ITU-T H.263 Figure F.2 将 1/16 像素累加值换算为色度半像素运动矢量分量。
+    /// </summary>
     private static int Chroma(int sum) => (sum >> 4) * 2 + ((sum & 15) switch { < 3 => 0, < 14 => 1, _ => 2 });
 
     private void Block
@@ -320,9 +328,11 @@ internal sealed class SparkDecoder
     {
         var basis = new double[64];
         for (int x = 0; x < 8; x++)
-        for (int k = 0; k < 8; k++)
         {
-            basis[x * 8 + k] = k == 0 ? Math.Sqrt(0.125) : 0.5 * Math.Cos(Math.PI * (2 * x + 1) * k / 16);
+            for (int k = 0; k < 8; k++)
+            {
+                basis[x * 8 + k] = k == 0 ? Math.Sqrt(0.125) : 0.5 * Math.Cos(Math.PI * (2 * x + 1) * k / 16);
+            }
         }
 
         return basis;
@@ -332,28 +342,32 @@ internal sealed class SparkDecoder
     {
         Span<double> temp = stackalloc double[64];
         for (int row = 0; row < 8; row++)
-        for (int x = 0; x < 8; x++)
         {
-            double sum = 0;
-            for (int k = 0; k < 8; k++)
+            for (int x = 0; x < 8; x++)
             {
-                sum += coefficients[row * 8 + k] * Basis[x * 8 + k];
-            }
+                double sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += coefficients[row * 8 + k] * Basis[x * 8 + k];
+                }
 
-            temp[x * 8 + row] = sum;
+                temp[x * 8 + row] = sum;
+            }
         }
 
         for (int y = 0; y < 8; y++)
-        for (int x = 0; x < 8; x++)
         {
-            double sum = 0;
-            for (int k = 0; k < 8; k++)
+            for (int x = 0; x < 8; x++)
             {
-                sum += temp[x * 8 + k] * Basis[y * 8 + k];
-            }
+                double sum = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    sum += temp[x * 8 + k] * Basis[y * 8 + k];
+                }
 
-            int i = dest + y * stride + x;
-            _work[i] = Clip((intra ? 0 : _work[i]) + (int)Math.Floor(sum + 0.5));
+                int i = dest + y * stride + x;
+                _work[i] = Clip((intra ? 0 : _work[i]) + (int)Math.Floor(sum + 0.5));
+            }
         }
     }
 
@@ -363,15 +377,17 @@ internal sealed class SparkDecoder
     {
         int p = 0;
         for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
         {
-            int c = 4 * chromaSize + (y / 2) * (stride / 2) + x / 2;
-            int u = _work[c] - 128, v = _work[c + chromaSize] - 128;
-            int luma = 298 * (_work[y * stride + x] - 16) + 128;
-            Pixels[p++] = Clip((luma + 516 * u) >> 8);
-            Pixels[p++] = Clip((luma - 100 * u - 208 * v) >> 8);
-            Pixels[p++] = Clip((luma + 409 * v) >> 8);
-            Pixels[p++] = 255;
+            for (int x = 0; x < width; x++)
+            {
+                int c = 4 * chromaSize + (y / 2) * (stride / 2) + x / 2;
+                int u = _work[c] - 128, v = _work[c + chromaSize] - 128;
+                int luma = 298 * (_work[y * stride + x] - 16) + 128;
+                Pixels[p++] = Clip((luma + 516 * u) >> 8);
+                Pixels[p++] = Clip((luma - 100 * u - 208 * v) >> 8);
+                Pixels[p++] = Clip((luma + 409 * v) >> 8);
+                Pixels[p++] = 255;
+            }
         }
     }
 }

@@ -5,7 +5,12 @@ using static DotNetCampus.MediaPlayer.MediaFoundation.Interop.MfPlayNative;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation;
 
-/// <summary>单媒体源 MFPlay 会话，所有操作和释放均在创建 STA 上完成。</summary>
+/// <summary>
+/// 基于 Media Foundation MFPlay 的单媒体源播放会话。
+/// </summary>
+/// <remarks>
+/// 所有操作与 <see cref="Dispose"/> 均必须在创建会话的 STA 线程上执行，播放窗口由调用方持有并管理生命周期。
+/// </remarks>
 public sealed partial class MfPlaySession : IMediaSession
 {
     private readonly Thread _owner = Thread.CurrentThread;
@@ -18,7 +23,14 @@ public sealed partial class MfPlaySession : IMediaSession
     private bool _opened;
     private bool _failed;
 
-    /// <summary>借用播放窗口和能异步投递到当前 STA 的上下文。</summary>
+    /// <summary>
+    /// 初始化 <see cref="MfPlaySession"/> 实例。
+    /// </summary>
+    /// <param name="hwnd">用于呈现视频的有效播放窗口句柄（HWND），由调用方持有并管理生命周期。</param>
+    /// <param name="context">能够将异步通知投递回当前 STA 线程的同步上下文。</param>
+    /// <remarks>
+    /// 必须在 STA 线程上调用此构造函数。
+    /// </remarks>
     public MfPlaySession(nint hwnd, SynchronizationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -36,14 +48,20 @@ public sealed partial class MfPlaySession : IMediaSession
         _hwnd = hwnd;
         _compatibility = new(context, RetryOpen, Fail);
         Trace.WriteLine($"[MfPlay][Create] Hwnd={hwnd}");
-        // MFPlay 自行平衡 MFStartup/MFShutdown，默认在创建线程回调。
+        // MFPlay 内部自行配对调用 MFStartup 与 MFShutdown，并默认在创建线程上触发回调。
         Check
         (
             MFPCreateMediaPlayer(null, 0, 0, new Callback(this, false), hwnd, out _player), nameof(MFPCreateMediaPlayer)
         );
     }
 
-    /// <summary>异步打开本地路径或 URI，每个会话只能打开一次。</summary>
+    /// <summary>
+    /// 异步打开本地文件路径或媒体 URI。
+    /// </summary>
+    /// <param name="source">本地文件路径或媒体 URI。</param>
+    /// <remarks>
+    /// 每个播放会话仅允许打开一次；若本地字节流不受原生支持，会话将按需触发兼容输入转码并重试打开。
+    /// </remarks>
     public void Open(string source)
     {
         VerifyAccess();
@@ -95,26 +113,39 @@ public sealed partial class MfPlaySession : IMediaSession
         OpenNative(address);
     }
 
-    /// <summary>开始或继续播放。</summary>
+    /// <summary>
+    /// 开始或继续播放。
+    /// </summary>
     public void Play() => Change(nameof(Play), null, static p => p.Play());
 
-    /// <summary>暂停播放。</summary>
+    /// <summary>
+    /// 暂停播放。
+    /// </summary>
     public void Pause() => Change(nameof(Pause), null, static p => p.Pause());
 
-    /// <summary>请求跳转到指定时间。</summary>
+    /// <summary>
+    /// 请求将播放位置跳转到指定时间。
+    /// </summary>
+    /// <param name="position">目标播放位置。</param>
     public void Seek(TimeSpan position) => Change
     (
         nameof(IMFPMediaPlayer.SetPosition), position,
         p => p.SetPosition(Guid.Empty, new PropVariant { Type = (ushort)VarEnum.VT_I8, Ticks = position.Ticks })
     );
 
-    /// <summary>当前播放位置。</summary>
+    /// <summary>
+    /// 获取当前播放位置。
+    /// </summary>
     public TimeSpan Position => ReadTime(false) ?? TimeSpan.Zero;
 
-    /// <summary>媒体时长，未知时返回 null。</summary>
+    /// <summary>
+    /// 获取媒体时长；若时长未知则返回 <see langword="null"/>。
+    /// </summary>
     public TimeSpan? Duration => ReadTime(true);
 
-    /// <summary>播放音量。</summary>
+    /// <summary>
+    /// 获取或设置音量。
+    /// </summary>
     public double Volume
     {
         get
@@ -126,7 +157,9 @@ public sealed partial class MfPlaySession : IMediaSession
         set => Change(nameof(IMFPMediaPlayer.SetVolume), value, p => p.SetVolume((float)value));
     }
 
-    /// <summary>是否静音。</summary>
+    /// <summary>
+    /// 获取或设置是否静音。
+    /// </summary>
     public bool IsMuted
     {
         get
@@ -138,7 +171,9 @@ public sealed partial class MfPlaySession : IMediaSession
         set => Change(nameof(IMFPMediaPlayer.SetMute), value, p => p.SetMute(value ? 1 : 0));
     }
 
-    /// <summary>播放速率。</summary>
+    /// <summary>
+    /// 获取或设置倍速。
+    /// </summary>
     public double PlaybackRate
     {
         get
@@ -150,7 +185,14 @@ public sealed partial class MfPlaySession : IMediaSession
         set => Change(nameof(IMFPMediaPlayer.SetRate), value, p => p.SetRate((float)value));
     }
 
-    /// <summary>窗口调整后按实际客户区刷新视频，忽略零尺寸。</summary>
+    /// <summary>
+    /// 按播放窗口客户区的物理像素尺寸刷新视频显示。
+    /// </summary>
+    /// <param name="width">客户区宽度（物理像素）。</param>
+    /// <param name="height">客户区高度（物理像素）。</param>
+    /// <remarks>
+    /// 当任一维度为 0 或媒体尚未打开时忽略更新。
+    /// </remarks>
     public void Resize(int width, int height)
     {
         VerifyAccess();
@@ -163,6 +205,7 @@ public sealed partial class MfPlaySession : IMediaSession
         {
             throw new ArgumentOutOfRangeException(nameof(height), height, null);
         }
+
         if (width == 0 || height == 0 || !_opened)
         {
             return;
@@ -171,7 +214,9 @@ public sealed partial class MfPlaySession : IMediaSession
         Change(nameof(IMFPMediaPlayer.UpdateVideo), (width, height), static p => p.UpdateVideo());
     }
 
-    /// <summary>停止通知，关闭并释放播放器，不销毁窗口。</summary>
+    /// <summary>
+    /// 停止事件通知并关闭释放 MFPlay 播放器及兼容输入资源，不销毁借用的播放窗口。
+    /// </summary>
     public void Dispose()
     {
         if (_disposed)
@@ -248,7 +293,7 @@ public sealed partial class MfPlaySession : IMediaSession
 
         const int AttributeNotFound = unchecked((int)0xC00D36E6);
         var operation = duration ? nameof(IMFPMediaPlayer.GetDuration) : nameof(IMFPMediaPlayer.GetPosition);
-        // MFP_POSITIONTYPE_100NS 为 GUID_NULL，单位与 TimeSpan.Ticks 相同。
+        // MFP_POSITIONTYPE_100NS 对应 GUID_NULL，单位为 100 纳秒，与 TimeSpan.Ticks 相同。
         var hr = duration ? _player.GetDuration(Guid.Empty, out var value) : _player.GetPosition(Guid.Empty, out value);
         try
         {

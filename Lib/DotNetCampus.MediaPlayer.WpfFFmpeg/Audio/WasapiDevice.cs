@@ -131,7 +131,9 @@ internal sealed unsafe class WasapiDevice : AudioDevice
         }
     }
 
-    /// <summary>先释放渲染服务，再释放创建它的客户端。</summary>
+    /// <summary>
+    /// 先释放音频渲染服务，再释放创建它的 WASAPI 客户端及 COM 初始化状态。
+    /// </summary>
     public override void Dispose()
     {
         if (_started)

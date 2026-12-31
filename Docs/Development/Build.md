@@ -1,13 +1,15 @@
 # 构建与测试
 
-在 Windows 上安装 .NET 10 SDK，在解决方案目录执行 `dotnet build DotNetCampus.MediaPlayer.slnx`。SDK 按项目和配置将输出集中到 `artifacts/`。
+在 Windows 上安装 .NET 10 SDK 后，于仓库根目录执行 `dotnet build DotNetCampus.MediaPlayer.slnx`，构建产物统一输出至 `artifacts/`。
 
-`MediaFoundation` 独立于 WPF。`MediaFoundation.Wpf` 和 `WpfFFmpeg` 分别封装两种引擎，`Wpf` 引用两者。`AllInOneWpf` 直接编译各模块的 C# 和 WPF 页面，与模块化程序集互斥。`AllInOneWpf` 与 `WpfFFmpeg` 使用中央版本管理的 `FFmpeg.AutoGen` 托管绑定。FFmpeg 原生库由宿主部署。
+- `MediaFoundation` 不依赖 WPF；`MediaFoundation.Wpf` 与 `WpfFFmpeg` 分别封装两种播放引擎，`Wpf` 同时引用两者。
+- `AllInOneWpf` 直接合并编译上述全部模块的源码与 WPF 页面，与模块化程序集互斥。
+- `AllInOneWpf` 与 `WpfFFmpeg` 仅引用 `FFmpeg.AutoGen` 托管绑定，FFmpeg 原生动态库由宿主应用部署。
+- `FFmpegDemo` 与 `WpfDemo` 在 NuGet 还原时自动下载匹配架构的 FFmpeg 7.1 动态库（AnyCPU 默认按 x64 处理），构建和发布时将 DLL 与许可证复制到输出目录下的 `ffmpeg/`；`MediaFoundationDemo` 仅使用 Media Foundation，且由 `Directory.Build.targets` 在编译前禁止引入任何 FFmpeg 依赖。
+- 本地测试素材放置在 `Assets/Video`、`Assets/Audio` 和 `Assets/Subtitles`（由 Git 忽略）；缺少本地素材时，对应的实播测试会自动跳过。
 
-`FFmpegDemo` 和 `WpfDemo` 在 NuGet 还原时自动下载匹配架构的 FFmpeg 7.1 共享库（AnyCPU 默认 x64），构建及发布时将 DLL 和许可证放入应用目录下的 `ffmpeg/`。`MediaFoundationDemo` 只使用系统播放器。
+## 打包与发布
 
-`Tests` 中的模块测试分别引用对应项目，`PlaybackTests` 单独引用 `AllInOneWpf`。本地测试素材放在 `Assets/Video`、`Assets/Audio` 和 `Assets/Subtitles`，新增文件由 Git 忽略。没有本地视频时跳过对应实播测试。
+`Lib/` 下的产品库面向 `net6.0-windows`，示例与测试面向 `net10.0-windows`。Release 构建后执行 `dotnet pack --configuration Release --no-build`，NuGet 包输出至 `artifacts/package/release/`。
 
-## 打包
-
-`Lib` 中的产品库以 `net6.0-windows` 为目标，Demo 和测试使用 `net10.0-windows`。Release 构建后执行 `dotnet pack --configuration Release --no-build`，包输出到 `artifacts/package/release/`。推送 Tag 时，`DotNetCampus.TagToVersion` 设置 `Build/Version.props` 中的版本，工作流使用 `NugetKey` 和 `GITHUB_TOKEN` 分别发布到 NuGet.org 和 GitHub Packages。
+推送版本 Tag 时，工作流通过 `DotNetCampus.TagToVersion` 写入 `Build/Version.props` 中的版本号，并分别使用 `NugetKey` 和 `GITHUB_TOKEN` 发布到 NuGet.org 与 GitHub Packages。

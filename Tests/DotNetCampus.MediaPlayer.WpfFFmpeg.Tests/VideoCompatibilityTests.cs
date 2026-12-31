@@ -16,7 +16,9 @@ public class VideoCompatibilityTests
 
     private static string Report => Path.Combine(Root(), "artifacts/compatibility/ffmpeg.txt");
 
-    /// <summary>直接枚举源码仓库中的全部样本。</summary>
+    /// <summary>
+    /// 直接枚举源码仓库中的全部测试视频样本。
+    /// </summary>
     public static IEnumerable<object[]> Videos
     {
         get
@@ -29,7 +31,9 @@ public class VideoCompatibilityTests
         }
     }
 
-    /// <summary>每轮测试单独记录结果。</summary>
+    /// <summary>
+    /// 每轮测试前重置兼容性报告文件。
+    /// </summary>
     [ClassInitialize]
     public static void Initialize(TestContext context)
     {
@@ -37,11 +41,16 @@ public class VideoCompatibilityTests
         File.WriteAllText(Report, string.Empty);
     }
 
-    /// <summary>确认实际呈现首帧，随后更新画面或自然结束。</summary>
+    /// <summary>
+    /// 确认 FFmpeg 播放视图（<see cref="FFmpegView"/>）实际呈现首帧，随后更新画面或自然结束。
+    /// </summary>
     [STATestMethod, DynamicData(nameof(Videos)), Timeout(20000)]
     public void WhenVideoPlaysThenFramesAdvanceOrPlaybackEnds(string path)
     {
-        if (string.IsNullOrEmpty(path)) Assert.Inconclusive("Assets/Video/Video1 目录不存在或没有样本。");
+        if (string.IsNullOrEmpty(path))
+        {
+            Assert.Inconclusive("Assets/Video/Video1 目录不存在或没有样本。");
+        }
 
         var elapsed = Stopwatch.StartNew();
         var first = false;
@@ -62,7 +71,10 @@ public class VideoCompatibilityTests
             view.Ended += (_, _) => { ended = true; frame.Continue = false; };
             view.FirstFramePresented += (_, _) =>
             {
-                if (view.Source is not WriteableBitmap bitmap) return;
+                if (view.Source is not WriteableBitmap bitmap)
+                {
+                    return;
+                }
                 first = true;
                 hardware = view.IsHardwareDecoding;
                 bitmap.Changed += (_, _) => { advanced = true; frame.Continue = false; };
@@ -75,7 +87,10 @@ public class VideoCompatibilityTests
                 view.Open(path);
                 view.Play();
                 Dispatcher.PushFrame(frame);
-                if (failure != null) throw failure;
+                if (failure != null)
+                {
+                    throw failure;
+                }
                 Assert.IsTrue(first && (advanced || ended), $"First={first}; Advanced={advanced}; Ended={ended}");
             }
             finally

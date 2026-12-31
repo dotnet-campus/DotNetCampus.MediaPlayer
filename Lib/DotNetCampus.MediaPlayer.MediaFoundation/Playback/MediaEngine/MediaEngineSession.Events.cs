@@ -10,19 +10,37 @@ public sealed partial class MediaEngineSession
     private volatile Notify? _notify;
     private volatile Exception? _notificationError;
 
-    /// <summary>首次收到 CANPLAY 时通知，调用方可开始播放。</summary>
+    /// <summary>
+    /// 首次收到 <c>MF_MEDIA_ENGINE_EVENT_CANPLAY</c> 通知时发生，表示媒体已就绪，可开始播放。
+    /// </summary>
     public event EventHandler? Opened;
 
+    /// <summary>
+    /// 媒体播放到达末尾时发生。
+    /// </summary>
     public event EventHandler? Ended;
+
+    /// <summary>
+    /// 原生视频尺寸或视频格式发生变化时发生。
+    /// </summary>
     public event EventHandler? VideoSizeChanged;
 
-    /// <summary>原生媒体错误，交由调用方决定是否切换引擎。</summary>
+    /// <summary>
+    /// 发生原生媒体播放失败时发生，交由调用方决定后续处理或引擎切换策略。
+    /// </summary>
     public event EventHandler<Exception>? Failed;
 
-    /// <summary>局部流、通知或订阅者异常，不代表会话失败。</summary>
+    /// <summary>
+    /// 发生局部流渲染故障、事件通知异常或订阅者异常时发生，不代表播放会话失败。
+    /// </summary>
     public event EventHandler<Exception>? Warning;
 
-    /// <summary>上下文拒绝投递或 Warning 处理器失败时保留异常，可从任意线程读取。</summary>
+    /// <summary>
+    /// 获取同步上下文拒绝投递或 <see cref="Warning"/> 事件处理器抛出异常时保留的最近一次异常。
+    /// </summary>
+    /// <remarks>
+    /// 此属性可从任意线程读取。
+    /// </remarks>
     public Exception? NotificationError => _notificationError;
 
     private enum EngineEvent : uint

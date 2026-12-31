@@ -4,7 +4,12 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf;
 
 public sealed partial class HwndView
 {
-    // 每次打开时固定引擎，恢复会话时不再读取视图的配置。
+    /// <summary>
+    /// 表示单次打开媒体所对应的播放会话状态与恢复上下文。
+    /// </summary>
+    /// <remarks>
+    /// 每次打开媒体时固定播放引擎，后续恢复播放会话时不再重新读取视图上的 <see cref="PlaybackEngine"/> 配置。
+    /// </remarks>
     private sealed class Playback(string source, HwndPlaybackEngine playbackEngine)
     {
         internal readonly string Source = source;
@@ -117,7 +122,12 @@ public sealed partial class HwndView
         }
     }
 
-    // 会话在 Dispatcher 上派发事件，并将订阅者异常转为 Warning。
+    /// <summary>
+    /// 处理底层播放会话打开完成事件，并在恢复场景下回放已缓存的播放状态。
+    /// </summary>
+    /// <remarks>
+    /// 播放会话在 <see cref="Dispatcher"/> 上派发事件，并将订阅者抛出的异常转换为局部故障警告（Warning）。
+    /// </remarks>
     private void OnOpened(object? sender, EventArgs e)
     {
         if (_playback is not { Session: { } session } playback || sender != session)

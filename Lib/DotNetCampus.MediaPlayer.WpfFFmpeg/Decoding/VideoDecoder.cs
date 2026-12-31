@@ -7,14 +7,20 @@ using FFmpeg.AutoGen;
 namespace DotNetCampus.MediaPlayer.WpfFFmpeg;
 
 /// <summary>
-/// 由同一个后台线程创建、读取、定位和释放。Pixels 由解码器复用，跨线程传递前需复制。
+/// 封装基于 FFmpeg 的视频轨解复用、解码与 BGRA 像素转换。
 /// </summary>
+/// <remarks>
+/// 由同一个后台线程创建、读取、定位和释放；优先尝试 D3D11VA 硬件解码，失败时自动回退到软件解码。
+/// <see cref="Pixels"/> 缓冲区由解码器复用，跨线程传递前必须复制。
+/// </remarks>
 internal sealed unsafe class VideoDecoder : IDisposable
 {
     private static readonly AVRational TickBase = new AVRational { num = 1, den = (int)TimeSpan.TicksPerSecond };
     private static readonly AVRational ContainerBase = new AVRational { num = 1, den = ffmpeg.AV_TIME_BASE };
 
-    // FFmpeg 只保存函数指针，回调还可能从解码线程池进入。
+    /// <summary>
+    /// 持有静态委托实例以向 FFmpeg 提供稳定的原生函数指针；该回调也可能从 FFmpeg 解码线程池进入。
+    /// </summary>
     private static readonly AVCodecContext_get_format SelectFormat = SelectD3D11Format;
     private readonly AVCodec* _decoder;
     private AVFrame* _download;
@@ -104,7 +110,9 @@ internal sealed unsafe class VideoDecoder : IDisposable
     internal int Height { get; private set; }
     internal byte[] Pixels { get; private set; } = Array.Empty<byte>();
 
-    /// <summary>仅在实际输出 D3D11VA 解码帧后为真，切换软解或释放后为假。</summary>
+    /// <summary>
+    /// 获取一个值，指示当前是否已通过 D3D11VA 硬件解码成功输出视频帧；回退到软件解码或释放后为 <see langword="false"/>。
+    /// </summary>
     internal bool IsHardwareDecoding { get; private set; }
 
     private bool SupportsD3D11()
@@ -512,7 +520,9 @@ internal sealed unsafe class VideoDecoder : IDisposable
         }
     }
 
-    /// <summary>在解码线程释放所有原生资源。</summary>
+    /// <summary>
+    /// 在解码线程释放所有 FFmpeg 原生资源并清空像素缓冲区引用。
+    /// </summary>
     public void Dispose()
     {
         if (_scaler != null)

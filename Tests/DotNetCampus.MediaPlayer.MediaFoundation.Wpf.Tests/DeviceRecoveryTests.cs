@@ -16,17 +16,26 @@ namespace DotNetCampus.MediaPlayer.MediaFoundation.Wpf.Tests;
 [DoNotParallelize]
 public class DeviceRecoveryTests
 {
-    /// <summary>验证播放或暂停时跨 HWND 重新加载后的画面、进度和播放设置。</summary>
+    /// <summary>
+    /// 验证播放或暂停时，D3DImage 播放视图（<see cref="D3DImageView"/>）跨 HWND 重新加载后的画面、进度与播放设置均正确恢复。
+    /// </summary>
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void MovingVideoToAnotherWindowRestoresPlayback(bool paused) => RunPlayback(paused);
 
-    /// <summary>同一次打开后连续跨窗口迁移五次，每次都必须恢复播放。</summary>
+    /// <summary>
+    /// 验证同一次打开媒体后，D3DImage 播放视图（<see cref="D3DImageView"/>）连续跨窗口迁移五次仍能每次恢复播放。
+    /// </summary>
     [TestMethod]
     public void PlaybackSurvivesFiveWindowChanges() => RunPlayback(false, attempts: 5);
 
-    /// <summary>仅模拟设备丢失异常，后续重建和媒体播放使用真实设备。</summary>
+    /// <summary>
+    /// 验证 D3DImage 播放视图（<see cref="D3DImageView"/>）在设备丢失恢复场景下的重建与续播能力。
+    /// </summary>
+    /// <remarks>
+    /// 仅模拟设备丢失异常，后续重建和媒体播放使用真实设备。
+    /// </remarks>
     [TestMethod]
     [DataRow("DXGI_ERROR_DEVICE_REMOVED", unchecked((int)0x887A0005))]
     [DataRow("D3DERR_DEVICELOST", unchecked((int)0x88760868))]
@@ -37,7 +46,10 @@ public class DeviceRecoveryTests
     private static void RunPlayback(bool paused, int attempts = 1, COMException? simulated = null)
     {
         var path = GetSample();
-        if (path is null) Assert.Inconclusive("Video1/*.mp4");
+        if (path is null)
+        {
+            Assert.Inconclusive("Video1/*.mp4");
+        }
         var attempt = 0;
 
         var stage = "Initialize";
@@ -58,9 +70,13 @@ public class DeviceRecoveryTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         if (!thread.Join(TimeSpan.FromSeconds(35)))
+        {
             Assert.Fail($"Stage={stage}; Attempt={attempt}; Paused={paused}; ThreadTimeout=35s");
+        }
         if (failure is not null)
+        {
             Assert.Fail($"Stage={stage}; Attempt={attempt}; Paused={paused}; Error={failure}; Warning={warning}");
+        }
 
         void VerifyPlayback()
         {
@@ -79,7 +95,10 @@ public class DeviceRecoveryTests
             void Fail(Exception error)
             {
                 failure ??= error;
-                if (frame is not null) frame.Continue = false;
+                if (frame is not null)
+                {
+                    frame.Continue = false;
+                }
             }
 
             void Wait(string action, Func<bool> ready)
@@ -88,11 +107,16 @@ public class DeviceRecoveryTests
                 while (failure is null && !ready())
                 {
                     if (clock.Elapsed >= TimeSpan.FromSeconds(30))
+                    {
                         throw new TimeoutException($"Loaded={loaded}; Opened={opened}; HasVideo={view.HasVideo}; Width={image.PixelWidth}; Position={view.Position}");
+                    }
                     frame = new DispatcherFrame();
                     Dispatcher.PushFrame(frame);
                 }
-                if (failure is not null) throw new InvalidOperationException(action, failure);
+                if (failure is not null)
+                {
+                    throw new InvalidOperationException(action, failure);
+                }
             }
 
             view.Dispatcher.UnhandledException += (_, e) => { e.Handled = true; Fail(e.Exception); };
@@ -102,7 +126,13 @@ public class DeviceRecoveryTests
             view.Unloaded += (_, _) => unloaded = true;
             view.Opened += (_, _) => opened++;
             view.FirstFramePresented += (_, _) => presented = true;
-            timer.Tick += (_, _) => { if (frame is not null) frame.Continue = false; };
+            timer.Tick += (_, _) =>
+            {
+                if (frame is not null)
+                {
+                    frame.Continue = false;
+                }
+            };
             try
             {
                 timer.Start();
@@ -136,7 +166,10 @@ public class DeviceRecoveryTests
             void RecoverAndVerify()
             {
                 var width = image.PixelWidth;
-                if (paused) view.Pause();
+                if (paused)
+                {
+                    view.Pause();
+                }
                 var before = view.Position;
                 var rate = view.PlaybackRate;
                 Assert.AreEqual(1.25, rate, 0.001);
@@ -149,7 +182,10 @@ public class DeviceRecoveryTests
                     current.Content = null;
                     Wait("Unloaded", () => unloaded && !view.IsLoaded);
                     next.Content = view;
-                    if (!next.IsVisible) next.Show();
+                    if (!next.IsVisible)
+                    {
+                        next.Show();
+                    }
                     Wait("Reloaded", () => loaded == attempt + 1 && view.IsLoaded);
                     Assert.AreNotEqual(original, ((HwndSource)PresentationSource.FromVisual(view)).Handle);
                 }
@@ -188,7 +224,9 @@ public class DeviceRecoveryTests
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
+        {
             context.DrawImage(image, new Rect(0, 0, 96, 54));
+        }
         var bitmap = new RenderTargetBitmap(96, 54, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var pixels = new int[96 * 54];

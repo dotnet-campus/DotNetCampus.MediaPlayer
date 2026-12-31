@@ -54,7 +54,7 @@ internal static class MediaEngineNative
         }
         finally
         {
-            // SetUnknown 成功后属性存储持有独立引用，宿主的设备指针不归会话释放。
+            // SetUnknown 成功后属性存储会持有独立引用；宿主的设备指针不归播放会话释放。
             Marshal.ReleaseComObject(manager);
         }
     }
@@ -105,9 +105,19 @@ internal static class MediaEngineNative
     }
 }
 
+/// <summary>
+/// 接收来自 Media Foundation MediaEngine 的原生事件通知。
+/// </summary>
 [ComVisible(true), Guid("FEE7C112-E776-42B5-9BBF-0048524E2BD5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IMFMediaEngineNotify
 {
+    /// <summary>
+    /// 当 MediaEngine 触发原生事件时由系统回调。
+    /// </summary>
+    /// <param name="code">对应 <c>MF_MEDIA_ENGINE_EVENT</c> 的事件代码。</param>
+    /// <param name="param1">事件相关的第一个参数。</param>
+    /// <param name="param2">事件相关的第二个参数。</param>
+    /// <returns>表示回调处理结果的 HRESULT 值。</returns>
     [PreserveSig]
     int EventNotify(uint code, nuint param1, uint param2);
 }
@@ -119,7 +129,12 @@ internal interface IMFMediaEngineClassFactory
     int CreateInstance(uint flags, IMFAttributes attributes, out IMFMediaEngine engine);
 }
 
-// ComImport 按 SDK 虚表顺序声明；未用方法的指针参数保留为 nint。
+/// <summary>
+/// Media Foundation <c>IMFDXGIDeviceManager</c> 的 COM 互操作声明。
+/// </summary>
+/// <remarks>
+/// 按 Windows SDK 虚表顺序声明，未调用方法的指针参数保留为 <see cref="nint"/>。
+/// </remarks>
 [ComImport, Guid("EB533D5D-2DB6-40F8-97A9-494692014F07"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 internal interface IMFDXGIDeviceManager
 {
@@ -286,7 +301,7 @@ internal static class MediaEngineVideo
 {
     private static readonly Guid EngineEx = new("83015EAD-B1E6-40D0-A98A-37145FFE1AD1");
 
-    // mfmediaengine.h：IUnknown 3 槽，IMFMediaEngine 42 槽，接着是 SetSourceFromByteStream、GetStatistics、UpdateVideoStream。
+    // 依据 mfmediaengine.h：IUnknown 占 3 槽，IMFMediaEngine 占 42 槽，随后依次为 SetSourceFromByteStream、GetStatistics、UpdateVideoStream。
     private const int FirstExtendedSlot = 3 + 42;
 
     private delegate int SetSourceFromByteStream(nint engine, nint stream, [MarshalAs(UnmanagedType.BStr)] string url);
@@ -318,7 +333,7 @@ internal static class MediaEngineVideo
         }
         finally
         {
-            // 只释放 MFCreateFile 返回的引用，不关闭引擎正在异步读取的流。
+            // 仅释放 MFCreateFile 返回的引用，不关闭 MediaEngine 正在异步读取的流。
             Marshal.Release(stream);
         }
     }

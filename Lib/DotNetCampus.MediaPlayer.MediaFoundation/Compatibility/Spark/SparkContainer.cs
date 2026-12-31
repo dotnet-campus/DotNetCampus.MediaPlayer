@@ -115,7 +115,8 @@ internal static class SparkContainer
         }
 
         Skip(stream, rectSize - 1);
-        int rate = reader.ReadUInt16(); // FIXED8
+        // SWF 帧率为 8.8 定点数（FIXED8）。
+        int rate = reader.ReadUInt16();
         if (rate == 0)
         {
             throw new InvalidDataException("SWF 帧率为零。");
@@ -188,7 +189,8 @@ internal static class SparkContainer
                     }
 
                     int streamId = reader.ReadUInt16();
-                    reader.ReadUInt16(); // FrameNum is not a timeline position.
+                    // FrameNum 并非时间轴位置，实际时间戳由 ShowFrame 累计决定。
+                    reader.ReadUInt16();
                     if (streamId == videoId && size > 4)
                     {
                         yield return new Packet(false, timestamp, ReadData(stream, size - 4));
@@ -221,7 +223,8 @@ internal static class SparkContainer
                         throw new InvalidDataException("SWF MP3 块头不完整。");
                     }
 
-                    Skip(stream, 4); // SampleCount, SeekSamples
+                    // 跳过 SampleCount 与 SeekSamples 字段。
+                    Skip(stream, 4);
                     if (size > 4)
                     {
                         yield return new Packet(true, timestamp, ReadData(stream, size - 4));

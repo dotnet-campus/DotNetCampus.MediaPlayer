@@ -9,6 +9,9 @@ using Microsoft.Win32;
 
 namespace MediaPlayerDemo;
 
+/// <summary>
+/// Media Foundation 演示应用的主窗口，用于在 D3DImage 播放视图与 HWND 播放视图之间演示播放与字幕功能。
+/// </summary>
 public partial class MainWindow : Window
 {
     private enum Playback
@@ -36,7 +39,9 @@ public partial class MainWindow : Window
     private (WindowStyle Style, ResizeMode Resize, WindowState State)? _restore;
     private bool Ready => _state is Playback.Playing or Playback.Paused or Playback.Ended or Playback.Stopped;
 
-    /// <summary>连接播放视图与窗口控件。</summary>
+    /// <summary>
+    /// 初始化 <see cref="MainWindow"/> 实例，连接播放视图与窗口控件。
+    /// </summary>
     public MainWindow()
     {
         InitializeComponent();
@@ -544,6 +549,7 @@ public partial class MainWindow : Window
         }
     );
 
+    /// <inheritdoc />
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
@@ -627,6 +633,7 @@ public partial class MainWindow : Window
     private void Log(string action, Exception error) =>
         Trace.WriteLine($"[MediaFoundationDemo][{action}] Source={_source} HResult=0x{error.HResult:X8} {error}");
 
+    /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;

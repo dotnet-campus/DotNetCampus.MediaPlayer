@@ -10,7 +10,13 @@ using System.Windows.Threading;
 
 namespace DotNetCampus.MediaPlayer.WpfFFmpeg;
 
-/// <summary>在 UI 线程控制本地媒体播放，FFmpeg 原生库由调用方配置。</summary>
+/// <summary>
+/// FFmpeg 播放视图，用于在 UI 线程上控制本地媒体的解码与播放。
+/// </summary>
+/// <remarks>
+/// 使用软件渲染将解码后的 BGRA 帧写入 <see cref="WriteableBitmap"/> 并呈现；视频解码优先尝试 D3D11VA 硬件解码，失败时自动回退到软件解码。
+/// FFmpeg 原生库的搜索路径与加载由调用方预先配置。所有公共控制方法及可写属性均需在 UI 线程上调用。
+/// </remarks>
 public sealed class FFmpegView : Image, IDisposable
 {
     private readonly object _gate = new();
@@ -21,16 +27,34 @@ public sealed class FFmpegView : Image, IDisposable
     private bool _muted;
     private double _rate = 1;
 
+    /// <summary>
+    /// 当本地媒体打开并完成流信息初始化时触发。
+    /// </summary>
     public event EventHandler? Opened;
 
-    /// <summary>当前媒体首次成功显示视频帧时触发。</summary>
+    /// <summary>
+    /// 当当前媒体首次成功呈现视频帧时触发。
+    /// </summary>
     public event EventHandler? FirstFramePresented;
 
+    /// <summary>
+    /// 当当前媒体播放到达结尾时触发。
+    /// </summary>
     public event EventHandler? Ended;
+
+    /// <summary>
+    /// 当媒体打开或播放失败且无法继续时触发。
+    /// </summary>
     public event EventHandler<Exception>? Failed;
+
+    /// <summary>
+    /// 当发生不中断整体播放的局部故障警告或非法参数调用时触发。
+    /// </summary>
     public event EventHandler<Exception>? Warning;
 
-    /// <summary>当前媒体是否有可用的视频轨道。</summary>
+    /// <summary>
+    /// 获取一个值，指示当前媒体是否包含可用的视频轨道。
+    /// </summary>
     public bool HasVideo
     {
         get
@@ -42,7 +66,9 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>当前呈现的视频帧是否由硬件解码。</summary>
+    /// <summary>
+    /// 获取一个值，指示当前呈现的视频帧是否由硬件解码输出。
+    /// </summary>
     public bool IsHardwareDecoding
     {
         get
@@ -54,9 +80,17 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>当前使用软件位图呈现视频。</summary>
+    /// <summary>
+    /// 获取一个值，指示当前是否使用软件渲染呈现视频帧。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="FFmpegView"/> 始终通过 <see cref="WriteableBitmap"/> 执行软件渲染，因此该属性恒返回 <see langword="true"/>。
+    /// </remarks>
     public bool IsSoftwareRendering => true;
 
+    /// <summary>
+    /// 获取当前媒体的播放位置；未打开媒体时返回 <see cref="TimeSpan.Zero"/>。
+    /// </summary>
     public TimeSpan Position
     {
         get
@@ -68,6 +102,9 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 获取当前媒体的媒体时长；未打开媒体或时长未知时为 <see langword="null"/>。
+    /// </summary>
     public TimeSpan? Duration
     {
         get
@@ -79,6 +116,13 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 获取或设置当前音量，有效范围为 <c>0</c> 到 <c>1</c>。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上设置。超出范围的有限值会被钳制到 <c>[0, 1]</c>；
+    /// 传入 <see cref="double.NaN"/> 或无穷大时会触发 <see cref="Warning"/> 并忽略本次设置。
+    /// </remarks>
     public double Volume
     {
         get => _volume;
@@ -99,6 +143,12 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 获取或设置是否静音。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上设置。
+    /// </remarks>
     public bool IsMuted
     {
         get => _muted;
@@ -113,6 +163,12 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 获取或设置播放倍速，必须为大于 <c>0</c> 的有限数值。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上设置。传入非正数、<see cref="double.NaN"/> 或无穷大时会触发 <see cref="Warning"/> 并忽略本次设置。
+    /// </remarks>
     public double PlaybackRate
     {
         get
@@ -140,7 +196,13 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>异步打开本地文件，停在首帧。</summary>
+    /// <summary>
+    /// 异步打开指定的本地媒体文件，并在首帧处暂停等待播放。
+    /// </summary>
+    /// <param name="source">本地媒体文件的路径。</param>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。若视图已释放或启动后台播放会话失败，将触发 <see cref="Failed"/>。
+    /// </remarks>
     public void Open(string source)
     {
         VerifyAccess();
@@ -183,7 +245,12 @@ public sealed class FFmpegView : Image, IDisposable
         ClearImage();
     }
 
-    /// <summary>开始或继续播放。</summary>
+    /// <summary>
+    /// 开始或继续播放当前媒体；若已播放至结尾，则从起点重新开始播放。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。
+    /// </remarks>
     public void Play()
     {
         VerifyAccess();
@@ -205,7 +272,12 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>暂停播放。</summary>
+    /// <summary>
+    /// 暂停播放当前媒体。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。
+    /// </remarks>
     public void Pause()
     {
         VerifyAccess();
@@ -222,7 +294,13 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>定位并保留播放或暂停状态。</summary>
+    /// <summary>
+    /// 跳转到指定的播放位置，并保留当前的播放或暂停状态。
+    /// </summary>
+    /// <param name="position">目标播放位置；会被钳制在有效媒体时长范围内。</param>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。
+    /// </remarks>
     public void Seek(TimeSpan position)
     {
         VerifyAccess();
@@ -234,7 +312,12 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>关闭当前媒体并清空画面。</summary>
+    /// <summary>
+    /// 关闭当前媒体并清空显示画面。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。
+    /// </remarks>
     public void Close()
     {
         VerifyAccess();
@@ -260,7 +343,12 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
-    /// <summary>停止播放并通知后台释放资源。</summary>
+    /// <summary>
+    /// 停止播放、清空画面并通知后台线程释放资源。
+    /// </summary>
+    /// <remarks>
+    /// 必须在 UI 线程上调用。重复调用无副作用。
+    /// </remarks>
     public void Dispose()
     {
         VerifyAccess();
@@ -343,9 +431,14 @@ public sealed class FFmpegView : Image, IDisposable
         }
     }
 
+    /// <summary>
+    /// 表示单次媒体打开的后台播放会话。
+    /// </summary>
+    /// <remarks>
+    /// 跨线程共享的控制状态由 <see cref="FFmpegView._gate"/> 保护，持锁期间不调用解码器或用户回调代码。
+    /// </remarks>
     private sealed class Session(FFmpegView view, string source)
     {
-        // 控制状态由 view._gate 保护，锁内不调用解码器或用户代码。
         internal TimeSpan Position;
         internal TimeSpan? Duration;
         internal bool Playing;
@@ -707,7 +800,9 @@ public sealed class FFmpegView : Image, IDisposable
             Warn(error);
         }
 
-        // 单槽邮箱：UI 写位图时后台仍可覆盖下一帧，不排队积压。
+        /// <summary>
+        /// 保护单槽帧邮箱的互斥锁：UI 线程写入位图时后台仍可覆盖待呈现的下一帧，避免帧队列积压。
+        /// </summary>
         private readonly object _frameGate = new();
         private byte[] _pending = [];
         private byte[] _display = [];

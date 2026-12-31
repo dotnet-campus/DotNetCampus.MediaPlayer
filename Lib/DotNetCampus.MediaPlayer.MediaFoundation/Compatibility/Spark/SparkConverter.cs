@@ -66,7 +66,7 @@ internal static class SparkConverter
         using var writer = new CompatibilityVideoWriter(target, width, height, audioPath);
         TimeSpan previous = frames.Current;
         TimeSpan duration = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 30);
-        // 解码器复用像素缓冲区，保留上一帧直到下一有效时间戳确定其时长。
+        // 解码器会复用像素缓冲区，因此保留上一帧数据直到下一有效时间戳确定其显示时长。
         byte[] pending = (byte[])decoder.Pixels.Clone();
         while (frames.MoveNext())
         {

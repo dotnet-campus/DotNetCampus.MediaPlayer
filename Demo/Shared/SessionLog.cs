@@ -4,12 +4,20 @@ using System.Runtime.ExceptionServices;
 
 namespace MediaPlayerDemo;
 
+/// <summary>
+/// 将当前运行会话的 <see cref="Trace"/> 输出写入本地文件的会话日志监听器。
+/// </summary>
+/// <param name="fileName">会话日志文件的完整路径。</param>
 internal sealed class SessionLog(string fileName) : TraceListener
 {
     private readonly StreamWriter _writer = new
         (new FileStream(fileName, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
 
     private ExceptionDispatchInfo? _failure;
+
+    /// <summary>
+    /// 获取会话日志文件的完整路径。
+    /// </summary>
     internal string FileName => fileName;
 
     /// <inheritdoc />
@@ -57,6 +65,7 @@ internal sealed class SessionLog(string fileName) : TraceListener
         }
     }
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)

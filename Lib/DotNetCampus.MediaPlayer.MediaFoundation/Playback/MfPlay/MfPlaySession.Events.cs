@@ -9,19 +9,32 @@ public sealed partial class MfPlaySession
 {
     private volatile Exception? _notificationError;
 
-    /// <summary>媒体已就绪，可以播放。</summary>
+    /// <summary>
+    /// 媒体加载完成并可开始播放时发生。
+    /// </summary>
     public event EventHandler? Opened;
 
-    /// <summary>播放结束。</summary>
+    /// <summary>
+    /// 媒体播放到达末尾时发生。
+    /// </summary>
     public event EventHandler? Ended;
 
-    /// <summary>局部操作或通知失败。</summary>
+    /// <summary>
+    /// 发生局部流渲染故障、局部操作失败或事件通知异常时发生，不代表播放会话失败。
+    /// </summary>
     public event EventHandler<Exception>? Warning;
 
-    /// <summary>媒体打开失败或播放器发生错误。</summary>
+    /// <summary>
+    /// 媒体打开失败或 MFPlay 播放器发生不可恢复的播放失败时发生。
+    /// </summary>
     public event EventHandler<Exception>? Failed;
 
-    /// <summary>最近未能送达的通知异常。</summary>
+    /// <summary>
+    /// 获取最近一次未能送达的事件通知异常。
+    /// </summary>
+    /// <remarks>
+    /// 此属性可从任意线程读取。
+    /// </remarks>
     public Exception? NotificationError => _notificationError;
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
@@ -52,7 +65,7 @@ public sealed partial class MfPlaySession
         var operation = kind.ToString();
         if (kind == PlayerEvent.MediaItemCreated && hr >= 0)
         {
-            // 只在回调内借用媒体项，不把原生指针传给 Post。
+            // 仅在回调期间借用媒体项指针，避免将原生指针跨异步投递传递。
             var item = Marshal.PtrToStructure<MediaItemCreatedEvent>(pointer).Item;
             operation = nameof(IMFPMediaPlayer.SetMediaItem);
             hr = item == 0 ? unchecked((int)0x80004003) : _player.SetMediaItem(item);

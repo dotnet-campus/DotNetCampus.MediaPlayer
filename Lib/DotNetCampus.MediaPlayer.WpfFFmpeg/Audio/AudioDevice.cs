@@ -3,7 +3,12 @@ using System.Runtime.InteropServices;
 
 namespace DotNetCampus.MediaPlayer.WpfFFmpeg;
 
-/// <summary>单线程使用。计数单位是设备帧，Write 返回前必须复制输入。</summary>
+/// <summary>
+/// 表示本地音频输出设备的抽象基类。
+/// </summary>
+/// <remarks>
+/// 实例仅供单线程使用；所有帧计数单位均为设备帧，且 <see cref="Write(ReadOnlySpan{short})"/> 返回前必须完成输入数据的复制。
+/// </remarks>
 internal abstract class AudioDevice : IDisposable
 {
     internal const int Rate = 48000;
@@ -18,7 +23,9 @@ internal abstract class AudioDevice : IDisposable
     internal abstract void Stop();
     internal abstract void Reset();
 
-    /// <summary>在创建设备的线程释放。</summary>
+    /// <summary>
+    /// 在创建设备的线程上释放音频设备及其缓冲资源。
+    /// </summary>
     public abstract void Dispose();
 
     [StructLayout(LayoutKind.Sequential, Pack = 2)]

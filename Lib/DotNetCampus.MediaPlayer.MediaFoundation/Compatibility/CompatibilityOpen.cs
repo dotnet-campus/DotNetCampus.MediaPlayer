@@ -3,7 +3,12 @@ using System.IO;
 
 namespace DotNetCampus.MediaPlayer.MediaFoundation;
 
-/// <summary>两个原生会话共用的打开策略；仅当本地字节流不受支持时准备一次兼容源。</summary>
+/// <summary>
+/// MediaEngine 与 MFPlay 播放会话共用的兼容输入打开策略。
+/// </summary>
+/// <remarks>
+/// 仅当本地媒体字节流不受原生支持时，为当前播放会话按需准备一次兼容转码输出。
+/// </remarks>
 internal sealed class CompatibilityOpen
     (SynchronizationContext context, Action<string> retryOpen, Action<Exception> fail) : IDisposable
 {
@@ -34,7 +39,12 @@ internal sealed class CompatibilityOpen
         return path;
     }
 
-    // 转换期间忽略旧媒体项的通知；新媒体项只接收重开后的通知。
+    /// <summary>
+    /// 判断指定阶段的事件通知是否属于当前有效媒体项。
+    /// </summary>
+    /// <remarks>
+    /// 兼容转码期间忽略旧媒体项的通知；新媒体项仅接收重试打开后的通知。
+    /// </remarks>
     internal bool IsCurrent(bool retry) => retry ? _retry : _source == null;
 
     internal bool TryPrepare(Exception error)

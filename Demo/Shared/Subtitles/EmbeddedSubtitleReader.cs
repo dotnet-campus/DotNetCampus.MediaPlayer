@@ -11,8 +11,17 @@ using System.Threading.Tasks;
 
 namespace MediaPlayerDemo.Subtitles;
 
+/// <summary>
+/// 表示媒体容器中的一条内嵌字幕轨道及其字幕条目集合。
+/// </summary>
+/// <param name="Name">字幕轨道名称；若容器未提供名称，则回退为编解码器标识。</param>
+/// <param name="Language">字幕轨道的语言代码；若未知则为 <see langword="null"/>。</param>
+/// <param name="Cues">按开始时间升序排列的字幕条目列表。</param>
 internal sealed record SubtitleTrack(string Name, string? Language, IReadOnlyList<Cue> Cues);
 
+/// <summary>
+/// 从 Matroska（MKV/WebM）与 MP4 媒体容器中提取文本型内嵌字幕轨道。
+/// </summary>
 internal static partial class EmbeddedSubtitleReader
 {
     private static readonly Regex Markup = new
@@ -23,6 +32,12 @@ internal static partial class EmbeddedSubtitleReader
 
     private static readonly Regex Overrides = new(@"\{\\[^{}]*\}", RegexOptions.NonBacktracking);
 
+    /// <summary>
+    /// 异步读取指定媒体文件中的所有受支持内嵌字幕轨道。
+    /// </summary>
+    /// <param name="path">本地媒体文件路径。</param>
+    /// <param name="cancellationToken">用于取消读取操作的令牌。</param>
+    /// <returns>包含已解析内嵌字幕轨道的只读列表；若容器不受支持或不含受支持轨道，则返回空列表。</returns>
     internal static Task<IReadOnlyList<SubtitleTrack>> LoadAsync
         (string path, CancellationToken cancellationToken = default)
     {

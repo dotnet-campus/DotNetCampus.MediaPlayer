@@ -19,7 +19,14 @@ public partial class MainWindow
     private IReadOnlyList<SubtitleTrack> _tracks = [];
     private TimeSpan _delay;
 
+    /// <summary>
+    /// 获取一个值，指示当前是否应显示字幕。
+    /// </summary>
     public bool ShowCaptions => HasSession && _cues.Count != 0;
+
+    /// <summary>
+    /// 获取当前播放位置对应的字幕文本。
+    /// </summary>
     public string CaptionText { get; private set; } = string.Empty;
 
     private ContextMenu MenuFor(string button)
@@ -95,19 +102,30 @@ public partial class MainWindow
             Trace.Listeners.Add(_log);
             Trace.WriteLine($"[FFmpegDemo][Start] RootPath={FFmpeg.AutoGen.ffmpeg.RootPath}");
         }
-        catch (Exception error) { Report("StartLog", error, Lang.Current.FeedbackFailed); }
+        catch (Exception error)
+        {
+            Report("StartLog", error, Lang.Current.FeedbackFailed);
+        }
     }
 
     private void EndLog()
     {
-        if (_log == null) return;
+        if (_log == null)
+        {
+            return;
+        }
+
         Trace.Listeners.Remove(_log);
         Attempt("EndLog", _log.Dispose);
     }
 
     private void RevealLog(bool select) => Attempt("RevealLog", () =>
     {
-        if (_log == null) throw new FileNotFoundException();
+        if (_log == null)
+        {
+            throw new FileNotFoundException();
+        }
+
         _log.Flush();
         string file = _log.FileName;
         string arguments = select ? $"/select,\"{file}\"" : $"\"{Path.GetDirectoryName(file)}\"";
@@ -143,7 +161,11 @@ public partial class MainWindow
 
     private async Task LoadCaptionsAsync(bool embedded)
     {
-        if (_closed || _loading != null || !HasSession || _source is not { } source) return;
+        if (_closed || _loading != null || !HasSession || _source is not { } source)
+        {
+            return;
+        }
+
         using var cancellation = new CancellationTokenSource();
         _loading = cancellation;
         var token = cancellation.Token;
@@ -157,20 +179,40 @@ public partial class MainWindow
                     token.ThrowIfCancellationRequested();
                     _tracks = tracks;
                 }
-                if (_tracks.Count == 0) Notice(Lang.Current.SubtitleMissing);
-                else ShowTracks(_tracks);
+
+                if (_tracks.Count == 0)
+                {
+                    Notice(Lang.Current.SubtitleMissing);
+                }
+                else
+                {
+                    ShowTracks(_tracks);
+                }
+
                 return;
             }
 
             var dialog = new OpenFileDialog { Title = Lang.Current.Subtitles, Filter = Lang.Current.SubtitleFilter, AddExtension = false };
-            if (dialog.ShowDialog(this) != true) return;
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
             token.ThrowIfCancellationRequested();
             string path = dialog.FileName;
             Trace.WriteLine($"[FFmpegDemo][LoadCaptions] Path={path}");
-            if (new FileInfo(path).Length > 4 * 1024 * 1024) throw new InvalidDataException(Lang.Current.SubtitleSize);
+            if (new FileInfo(path).Length > 4 * 1024 * 1024)
+            {
+                throw new InvalidDataException(Lang.Current.SubtitleSize);
+            }
+
             var cues = await Task.Run(() => SubtitleReader.LoadAsync(path, token), token);
             token.ThrowIfCancellationRequested();
-            if (cues.Count == 0) throw new InvalidDataException(Lang.Current.SubtitleInvalid);
+            if (cues.Count == 0)
+            {
+                throw new InvalidDataException(Lang.Current.SubtitleInvalid);
+            }
+
             SetCaptions(cues);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -179,12 +221,21 @@ public partial class MainWindow
         }
         catch (Exception error)
         {
-            if (token.IsCancellationRequested) Trace.WriteLine($"[FFmpegDemo][CancelCaptions] {error}");
-            else Report("LoadCaptions", error, Lang.Current.SubtitleLoadFailed);
+            if (token.IsCancellationRequested)
+            {
+                Trace.WriteLine($"[FFmpegDemo][CancelCaptions] {error}");
+            }
+            else
+            {
+                Report("LoadCaptions", error, Lang.Current.SubtitleLoadFailed);
+            }
         }
         finally
         {
-            if (_loading == cancellation) _loading = null;
+            if (_loading == cancellation)
+            {
+                _loading = null;
+            }
         }
     }
 
@@ -201,9 +252,16 @@ public partial class MainWindow
             };
             item.Click += (_, _) =>
             {
-                if (_closed || !HasSession || !ReferenceEquals(_tracks, tracks)) return;
+                if (_closed || !HasSession || !ReferenceEquals(_tracks, tracks))
+                {
+                    return;
+                }
+
                 Trace.WriteLine($"[FFmpegDemo][SelectTrack] Source={_source} Name={track.Name} Language={track.Language}");
-                if (!ReferenceEquals(_cues, track.Cues)) SetCaptions(track.Cues);
+                if (!ReferenceEquals(_cues, track.Cues))
+                {
+                    SetCaptions(track.Cues);
+                }
             };
             menu.Items.Add(item);
         }
@@ -212,7 +270,11 @@ public partial class MainWindow
 
     private void CancelLoad()
     {
-        if (_loading is not { } pending) return;
+        if (_loading is not { } pending)
+        {
+            return;
+        }
+
         _loading = null;
         Attempt("CancelCaptions", pending.Cancel);
     }
@@ -235,7 +297,11 @@ public partial class MainWindow
     private void UpdateCaption(TimeSpan position)
     {
         var caption = ShowCaptions && _state != State.Ended ? SubtitleCue.At(_cues, position - _delay) : string.Empty;
-        if (caption == CaptionText) return;
+        if (caption == CaptionText)
+        {
+            return;
+        }
+
         CaptionText = caption;
         Changed(nameof(CaptionText));
     }
